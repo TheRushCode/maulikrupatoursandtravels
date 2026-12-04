@@ -1,0 +1,8 @@
+{
+  "name": "Sahyadri Tours & Travels",
+  "description": "Trusted local tour, outstation travel, and group vehicle rental service offering Force Cruiser bookings, upcoming Force Tempo Traveller pre-bookings, instant fare estimates, and WhatsApp booking.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
