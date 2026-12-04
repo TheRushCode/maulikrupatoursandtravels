@@ -3,12 +3,12 @@
  * Edit values in this file to customize the website for your travel business.
  */
 export const businessConfig = {
-  businessName: 'Sahyadri Tours & Travels',
-  shortBrandName: 'Sahyadri Travels',
+  businessName: 'Mauli Krupa - Tours & Travels',
+  shortBrandName: 'Mauli Krupa Travels',
   tagline: 'Reliable Force Cruiser & Group Outstation Travel',
   ownerName: 'Rajesh Deshmukh',
-  whatsappNumber: '919876543210', // Country code + 10-digit number, no '+' or spaces
-  displayPhone: '+91 98765 43210',
+  whatsappNumber: '919307302570', // Country code + 10-digit number, no '+' or spaces
+  displayPhone: '+91 93073 02570',
   email: 'bookings@sahyadritravels.in',
   baseCity: 'Pune, Maharashtra',
   serviceRegions: 'Maharashtra, Goa, Karnataka & Gujarat Outstation Routes',

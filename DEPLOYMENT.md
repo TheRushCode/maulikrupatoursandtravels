@@ -1,4 +1,4 @@
-# Deployment Guide — Sahyadri Tours & Travels
+# Deployment Guide — Mauli Krupa - Tours & Travels
 
 This project is a **frontend-only Vite + React SPA** (no backend server or database required). Booking inquiries, vehicle availability, and admin edits are persisted in browser `localStorage`, and WhatsApp booking links open directly via `https://wa.me/...`.
 
@@ -12,7 +12,7 @@ Run these commands from the project root to initialize Git (if not already initi
 git init
 git add .
 git status   # Verify node_modules/ and .env* are NOT listed
-git commit -m "chore: prepare Sahyadri Tours & Travels for production"
+git commit -m "chore: prepare Mauli Krupa - Tours & Travels for production"
 git branch -M main
 git remote add origin https://github.com/<YOUR_USERNAME>/<YOUR_REPO_NAME>.git
 git push -u origin main
@@ -50,7 +50,7 @@ Every push to `main` will automatically trigger a new production deployment. Dir
 If you prefer creating the Static Site manually in the Render dashboard:
 1. Go to **New +** → **Static Site** and select your GitHub repository.
 2. Enter these exact settings:
-   - **Name:** `sahyadri-tours-travels`
+   - **Name:** `mauli-krupa-tours-travels`
    - **Branch:** `main`
    - **Build Command:** `npm ci && npm run build`
    - **Publish Directory:** `dist`

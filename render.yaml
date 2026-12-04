@@ -1,6 +1,6 @@
 services:
   - type: web
-    name: sahyadri-tours-travels
+    name: mauli-krupa-tours-travels
     runtime: static
     buildCommand: npm ci && npm run build
     staticPublishPath: dist
