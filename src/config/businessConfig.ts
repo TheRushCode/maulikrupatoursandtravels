@@ -6,7 +6,7 @@ export const businessConfig = {
   businessName: 'Mauli Krupa - Tours & Travels',
   shortBrandName: 'Mauli Krupa Travels',
   tagline: 'Reliable Force Cruiser & Group Outstation Travel',
-  ownerName: 'Rajesh Deshmukh',
+  ownerName: 'Abhijit Bharade',
   whatsappNumber: '919307302570', // Country code + 10-digit number, no '+' or spaces
   displayPhone: '+91 93073 02570',
   email: 'bookings@sahyadritravels.in',
