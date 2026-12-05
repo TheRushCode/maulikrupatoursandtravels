@@ -12,7 +12,7 @@ export const businessConfig = {
   email: 'bookings@sahyadritravels.in',
   baseCity: 'Pune, Maharashtra',
   serviceRegions: 'Maharashtra, Goa, Karnataka & Gujarat Outstation Routes',
-  officeAddress: 'Shop 4, Near Swargate Bus Stand, Pune, Maharashtra 411042',
+  officeAddress: 'Gavdi Darphal , Dist.Solapur, Maharashtra, India - 413222',
   operatingHours: 'Open 24/7 for Pickups & Highway Support',
   currencySymbol: '₹',
   adminPassword: '8788', // Default Owner Admin PIN
