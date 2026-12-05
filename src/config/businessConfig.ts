@@ -10,7 +10,7 @@ export const businessConfig = {
   whatsappNumber: '919307302570', // Country code + 10-digit number, no '+' or spaces
   displayPhone: '+91 93073 02570',
   email: 'bookings@sahyadritravels.in',
-  baseCity: 'Pune, Maharashtra',
+  baseCity: 'Darphal, Solapur, Maharashtra',
   serviceRegions: 'Maharashtra, Goa, Karnataka & Gujarat Outstation Routes',
   officeAddress: 'Gavdi Darphal , Dist.Solapur, Maharashtra, India - 413222',
   operatingHours: 'Open 24/7 for Pickups & Highway Support',

@@ -94,7 +94,7 @@ export default function App() {
     setPrefill({
       vehicleId: pkg.recommendedVehicleId,
       tripType: pkg.tripType,
-      pickupLocation: 'Pune',
+      pickupLocation: 'Darphal, Solapur, Maharashtra', // Default pickup location for packages
       destination: pkg.destinations.join(', '),
       estimatedKm: pkg.estimatedKm,
       days: pkg.days,
