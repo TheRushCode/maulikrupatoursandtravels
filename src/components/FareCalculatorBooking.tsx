@@ -80,6 +80,8 @@ export function FareCalculatorBooking({
   const [customerPhone, setCustomerPhone] = useState<string>('');
   const [notes, setNotes] = useState<string>('');
 
+  const [step, setStep] = useState(0);
+  const stepHeading = useRef<Array<HTMLHeadingElement | null>>([]);
   const [formError, setFormError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
   const [confirmedBooking, setConfirmedBooking] = useState<{
@@ -97,6 +99,7 @@ export function FareCalculatorBooking({
   // Apply prefill when user clicks a tour package or vehicle CTA
   useEffect(() => {
     if (!prefill) return;
+    setStep(0);
     if (prefill.vehicleId) {
       onVehicleChange(prefill.vehicleId);
       const targetVehicle = vehicles.find((v) => v.id === prefill.vehicleId);
@@ -192,11 +195,26 @@ export function FareCalculatorBooking({
       .slice(0, 5);
   }, [activeVehicle, blockedDates, today]);
 
+  function moveToStep(next: number) {
+    setFormError(null);
+    setStep(next);
+    requestAnimationFrame(() => stepHeading.current[next]?.focus());
+  }
+
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     setFormError(null);
 
     if (!activeVehicle) return;
+    if (step < 2) {
+      if (step === 1 && (!pickupLocation.trim() || !destination.trim() || !startDate ||
+          startDate < getTodayISO() || estimatedKm < 50)) {
+        setFormError('Check your pickup, destination, dates and estimated distance before continuing.');
+        return;
+      }
+      moveToStep(step + 1);
+      return;
+    }
 
     const cleanName = customerName.trim();
     const cleanDigits = customerPhone.replace(/[^\d]/g, '');
@@ -286,17 +304,17 @@ export function FareCalculatorBooking({
   return (
     <section
       id="calculator"
-      className="py-14 sm:py-20 bg-slate-50 dark:bg-slate-950 border-b border-slate-200 dark:border-slate-800/80"
+      className="py-14 sm:py-20 bg-background border-b border-border"
     >
       <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
         <div className="max-w-2xl">
-          <p className="text-sm font-medium text-amber-600 dark:text-amber-400">
-            02. Smart Fare Estimator &amp; Instant Inquiry
+          <p className="text-sm font-medium text-accent-ink">
+            Smart Fare Estimator &amp; Instant Inquiry
           </p>
-          <h2 className="mt-2 font-display text-3xl sm:text-4xl font-bold tracking-tight text-slate-950 dark:text-white text-balance">
+          <h2 className="mt-2 font-display text-3xl sm:text-4xl font-bold tracking-tight text-foreground text-balance">
             Calculate your exact outstation estimate in seconds.
           </h2>
-          <p className="mt-3 text-base text-slate-600 dark:text-slate-400 leading-relaxed">
+          <p className="mt-3 text-base text-secondary-ink leading-relaxed">
             Pick your vehicle, travel dates, and route distance. Your inquiry is sent directly to{' '}
             {businessConfig.ownerName}&apos;s booking desk for quick confirmation.
           </p>
@@ -308,10 +326,12 @@ export function FareCalculatorBooking({
           className="mt-10 grid grid-cols-1 lg:grid-cols-12 gap-8 items-start"
         >
           {/* Left Column: Booking Form Inputs */}
-          <div className="lg:col-span-7 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 sm:p-7 space-y-6">
+          <div className="lg:col-span-7 brand-card rounded-2xl border border-border bg-surface p-5 sm:p-7 space-y-6">
             {/* Step 1: Vehicle Selection */}
+            <fieldset hidden={step !== 0} className="min-w-0 space-y-5" aria-label="Choose your vehicle">
+              <h3 tabIndex={-1} ref={el => { stepHeading.current[0] = el; }} className="booking-step"><span>01 / 03</span>Choose your vehicle</h3>
             <div>
-              <label className="block text-sm font-semibold text-slate-900 dark:text-white mb-2.5">
+              <label className="block text-sm font-semibold text-foreground mb-2.5">
                 Select Vehicle
               </label>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -323,30 +343,30 @@ export function FareCalculatorBooking({
                       key={vehicle.id}
                       type="button"
                       onClick={() => onVehicleChange(vehicle.id)}
-                      className={`text-left rounded-xl border p-4 transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-500 ${
+                      className={`text-left rounded-xl border p-4 transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold-500 ${
                         selected
-                          ? 'border-amber-500 bg-amber-500/10 dark:bg-amber-500/10'
-                          : 'border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/60 hover:border-slate-300 dark:hover:border-slate-700'
+                          ? 'border-gold-500 bg-gold-500/10 dark:bg-gold-500/10'
+                          : 'border-border bg-background hover:border-neutral-300 dark:hover:border-neutral-700'
                       }`}
                     >
                       <div className="flex items-center justify-between gap-2">
-                        <span className="font-semibold text-sm text-slate-950 dark:text-white">
+                        <span className="font-semibold text-sm text-foreground">
                           {vehicle.name}
                         </span>
-                        <span className="font-mono text-xs font-semibold tabular-nums text-amber-700 dark:text-amber-400">
+                        <span className="font-sans text-xs font-semibold tabular-nums text-accent-ink">
                           {businessConfig.currencySymbol}
                           {vehicle.ratePerKm}/km
                         </span>
                       </div>
-                      <p className="mt-1 text-xs text-slate-600 dark:text-slate-400">
+                      <p className="mt-1 text-xs text-secondary-ink">
                         {vehicle.seatingLabel} ·{' '}
                         <span
                           className={
                             comingSoon
-                              ? 'text-amber-700 dark:text-amber-300 font-medium'
+                              ? 'text-accent-ink font-medium'
                               : vehicle.status === 'available'
-                              ? 'text-emerald-700 dark:text-emerald-400 font-medium'
-                              : 'text-slate-500 dark:text-slate-400'
+                              ? 'text-positive-700 dark:text-positive-400 font-medium'
+                              : 'text-secondary-ink'
                           }
                         >
                           {comingSoon
@@ -362,9 +382,9 @@ export function FareCalculatorBooking({
               </div>
 
               {isPreBooking && (
-                <div className="mt-3 flex items-start gap-2.5 rounded-lg border border-amber-500/30 bg-amber-500/10 p-3 text-xs sm:text-sm text-amber-900 dark:text-amber-200">
+                <div className="mt-3 flex items-start gap-2.5 rounded-lg border border-gold-500/30 bg-gold-500/10 p-3 text-xs sm:text-sm text-accent-ink">
                   <Info
-                    className="h-4 w-4 shrink-0 mt-0.5 text-amber-600 dark:text-amber-400"
+                    className="h-4 w-4 shrink-0 mt-0.5 text-accent-ink"
                     aria-hidden="true"
                   />
                   <span>
@@ -377,14 +397,17 @@ export function FareCalculatorBooking({
             </div>
 
             {/* Step 2: Trip Type */}
+            </fieldset>
+            <fieldset hidden={step !== 1} className="min-w-0 space-y-5" aria-label="Plan your route">
+              <h3 tabIndex={-1} ref={el => { stepHeading.current[1] = el; }} className="booking-step"><span>02 / 03</span>Plan your route</h3>
             <div>
-              <label className="block text-sm font-semibold text-slate-900 dark:text-white mb-2.5">
+              <label className="block text-sm font-semibold text-foreground mb-2.5">
                 Trip Type
               </label>
               <div
                 role="radiogroup"
                 aria-label="Trip Type"
-                className="grid grid-cols-3 gap-1.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-100 dark:bg-slate-950 p-1"
+                className="grid grid-cols-3 gap-1.5 rounded-xl border border-border bg-background p-1"
               >
                 {TRIP_TYPE_OPTIONS.map((option) => {
                   const active = tripType === option.value;
@@ -397,8 +420,8 @@ export function FareCalculatorBooking({
                       onClick={() => setTripType(option.value)}
                       className={`min-h-[40px] rounded-lg px-2.5 py-2 text-xs sm:text-sm font-medium transition-colors cursor-pointer whitespace-nowrap truncate ${
                         active
-                          ? 'bg-white dark:bg-slate-800 text-slate-950 dark:text-white shadow-xs'
-                          : 'text-slate-600 dark:text-slate-400 hover:text-slate-950 dark:hover:text-white'
+                          ? 'bg-white dark:bg-neutral-800 text-foreground shadow-xs'
+                          : 'text-secondary-ink hover:text-neutral-950 dark:hover:text-white'
                       }`}
                     >
                       {option.label}
@@ -413,13 +436,13 @@ export function FareCalculatorBooking({
               <div>
                 <label
                   htmlFor="pickup-location"
-                  className="block text-sm font-medium text-slate-800 dark:text-slate-200 mb-1.5"
+                  className="block text-sm font-medium text-foreground mb-1.5"
                 >
                   Pickup Location
                 </label>
                 <div className="relative">
                   <MapPin
-                    className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400"
+                    className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-neutral-400"
                     aria-hidden="true"
                   />
                   <input
@@ -429,7 +452,7 @@ export function FareCalculatorBooking({
                     value={pickupLocation}
                     onChange={(e) => setPickupLocation(e.target.value)}
                     placeholder="e.g., Swargate, Pune"
-                    className="w-full min-h-[46px] rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 pl-10 pr-3.5 py-2.5 text-sm text-slate-950 dark:text-white placeholder:text-slate-400 focus:border-amber-500 focus:outline-none focus:ring-2 focus:ring-amber-500/25"
+                    className="w-full min-h-[46px] rounded-lg border border-border bg-surface pl-10 pr-3.5 py-2.5 text-sm text-foreground placeholder:text-neutral-400 focus:border-gold-500 focus:outline-none focus:ring-2 focus:ring-gold-500/25"
                   />
                 </div>
               </div>
@@ -437,13 +460,13 @@ export function FareCalculatorBooking({
               <div>
                 <label
                   htmlFor="destination-location"
-                  className="block text-sm font-medium text-slate-800 dark:text-slate-200 mb-1.5"
+                  className="block text-sm font-medium text-foreground mb-1.5"
                 >
                   Destination(s)
                 </label>
                 <div className="relative">
                   <MapPin
-                    className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-amber-500"
+                    className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-gold-500"
                     aria-hidden="true"
                   />
                   <input
@@ -453,7 +476,7 @@ export function FareCalculatorBooking({
                     value={destination}
                     onChange={(e) => setDestination(e.target.value)}
                     placeholder="e.g., Mahabaleshwar, Shirdi, Goa"
-                    className="w-full min-h-[46px] rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 pl-10 pr-3.5 py-2.5 text-sm text-slate-950 dark:text-white placeholder:text-slate-400 focus:border-amber-500 focus:outline-none focus:ring-2 focus:ring-amber-500/25"
+                    className="w-full min-h-[46px] rounded-lg border border-border bg-surface pl-10 pr-3.5 py-2.5 text-sm text-foreground placeholder:text-neutral-400 focus:border-gold-500 focus:outline-none focus:ring-2 focus:ring-gold-500/25"
                   />
                 </div>
               </div>
@@ -465,13 +488,13 @@ export function FareCalculatorBooking({
                 <div>
                   <label
                     htmlFor="start-date"
-                    className="block text-sm font-medium text-slate-800 dark:text-slate-200 mb-1.5"
+                    className="block text-sm font-medium text-foreground mb-1.5"
                   >
                     Start Date
                   </label>
                   <div className="relative">
                     <Calendar
-                      className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400"
+                      className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-neutral-400"
                       aria-hidden="true"
                     />
                     <input
@@ -481,7 +504,7 @@ export function FareCalculatorBooking({
                       required
                       value={startDate}
                       onChange={(e) => handleStartDateChange(e.target.value)}
-                      className="w-full min-h-[46px] rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 pl-10 pr-3.5 py-2.5 text-sm font-mono tabular-nums text-slate-950 dark:text-white focus:border-amber-500 focus:outline-none focus:ring-2 focus:ring-amber-500/25"
+                      className="w-full min-h-[46px] rounded-lg border border-border bg-surface pl-10 pr-3.5 py-2.5 text-sm font-sans tabular-nums text-foreground focus:border-gold-500 focus:outline-none focus:ring-2 focus:ring-gold-500/25"
                     />
                   </div>
                 </div>
@@ -490,17 +513,17 @@ export function FareCalculatorBooking({
                   <div className="flex items-center justify-between mb-1.5">
                     <label
                       htmlFor="return-date"
-                      className="block text-sm font-medium text-slate-800 dark:text-slate-200"
+                      className="block text-sm font-medium text-foreground"
                     >
                       Return Date
                     </label>
-                    <span className="text-xs font-mono tabular-nums text-amber-600 dark:text-amber-400 font-medium">
+                    <span className="text-xs font-sans tabular-nums text-accent-ink font-medium">
                       {days} {days === 1 ? 'Day' : 'Days'}
                     </span>
                   </div>
                   <div className="relative">
                     <Calendar
-                      className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400"
+                      className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-neutral-400"
                       aria-hidden="true"
                     />
                     <input
@@ -510,7 +533,7 @@ export function FareCalculatorBooking({
                       disabled={tripType === 'one_way'}
                       value={effectiveReturnDate}
                       onChange={(e) => setReturnDate(e.target.value)}
-                      className="w-full min-h-[46px] rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 pl-10 pr-3.5 py-2.5 text-sm font-mono tabular-nums text-slate-950 dark:text-white disabled:opacity-50 focus:border-amber-500 focus:outline-none focus:ring-2 focus:ring-amber-500/25"
+                      className="w-full min-h-[46px] rounded-lg border border-border bg-surface pl-10 pr-3.5 py-2.5 text-sm font-sans tabular-nums text-foreground disabled:opacity-50 focus:border-gold-500 focus:outline-none focus:ring-2 focus:ring-gold-500/25"
                     />
                   </div>
                 </div>
@@ -520,10 +543,10 @@ export function FareCalculatorBooking({
               {dateConflicts.length > 0 && (
                 <div
                   role="alert"
-                  className="mt-3 flex items-start gap-2.5 rounded-lg border border-red-500/40 bg-red-500/10 p-3.5 text-xs sm:text-sm text-red-800 dark:text-red-200"
+                  className="mt-3 flex items-start gap-2.5 rounded-lg border border-danger-500/40 bg-danger-500/10 p-3.5 text-xs sm:text-sm text-danger-800 dark:text-danger-200"
                 >
                   <AlertTriangle
-                    className="h-4 w-4 shrink-0 mt-0.5 text-red-600 dark:text-red-400"
+                    className="h-4 w-4 shrink-0 mt-0.5 text-danger-600 dark:text-danger-400"
                     aria-hidden="true"
                   />
                   <div>
@@ -532,7 +555,7 @@ export function FareCalculatorBooking({
                     </p>
                     <p className="mt-0.5 text-xs opacity-90">
                       Already booked on:{' '}
-                      <span className="font-mono font-semibold">
+                      <span className="font-sans tabular-nums font-semibold">
                         {dateConflicts.map((c) => formatReadableDate(c.date)).join(', ')}
                       </span>
                       . Choose another vehicle or nearby open dates.
@@ -542,9 +565,9 @@ export function FareCalculatorBooking({
               )}
 
               {upcomingBlockedForVehicle.length > 0 && dateConflicts.length === 0 && (
-                <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">
+                <p className="mt-2 text-xs text-secondary-ink">
                   Currently booked dates for {activeVehicle.shortName}:{' '}
-                  <span className="font-mono text-slate-700 dark:text-slate-300">
+                  <span className="font-sans tabular-nums text-foreground">
                     {upcomingBlockedForVehicle.map((b) => formatReadableDate(b.date)).join(' · ')}
                   </span>
                 </p>
@@ -556,7 +579,7 @@ export function FareCalculatorBooking({
               <div className="sm:col-span-8">
                 <label
                   htmlFor="estimated-km"
-                  className="block text-sm font-medium text-slate-800 dark:text-slate-200 mb-1.5"
+                  className="block text-sm font-medium text-foreground mb-1.5"
                 >
                   Estimated Total Distance (km)
                 </label>
@@ -569,10 +592,10 @@ export function FareCalculatorBooking({
                   required
                   value={estimatedKm}
                   onChange={(e) => setEstimatedKm(Math.max(0, Number(e.target.value)))}
-                  className="w-full min-h-[46px] rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3.5 py-2.5 text-sm font-mono tabular-nums text-slate-950 dark:text-white focus:border-amber-500 focus:outline-none focus:ring-2 focus:ring-amber-500/25"
+                  className="w-full min-h-[46px] rounded-lg border border-border bg-surface px-3.5 py-2.5 text-sm font-sans tabular-nums text-foreground focus:border-gold-500 focus:outline-none focus:ring-2 focus:ring-gold-500/25"
                 />
                 <div className="mt-2 flex flex-wrap items-center gap-1.5">
-                  <span className="text-xs text-slate-500 dark:text-slate-400 mr-1">
+                  <span className="text-xs text-secondary-ink mr-1">
                     Quick select:
                   </span>
                   {DISTANCE_PRESETS.map((km) => {
@@ -582,10 +605,10 @@ export function FareCalculatorBooking({
                         key={km}
                         type="button"
                         onClick={() => setEstimatedKm(km)}
-                        className={`rounded-md border px-2.5 py-1 text-xs font-mono font-medium tabular-nums transition-colors cursor-pointer whitespace-nowrap ${
+                        className={`rounded-md border px-2.5 py-1 text-xs font-sans font-medium tabular-nums transition-colors cursor-pointer whitespace-nowrap ${
                           active
-                            ? 'border-amber-500 bg-amber-500 text-slate-950'
-                            : 'border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:border-amber-500/60'
+                            ? 'border-gold-500 bg-accent text-accent-foreground'
+                            : 'border-border bg-neutral-100 dark:bg-neutral-800 text-foreground hover:border-gold-500/60'
                         }`}
                       >
                         {km} km
@@ -598,13 +621,13 @@ export function FareCalculatorBooking({
               <div className="sm:col-span-4">
                 <label
                   htmlFor="passenger-count"
-                  className="block text-sm font-medium text-slate-800 dark:text-slate-200 mb-1.5"
+                  className="block text-sm font-medium text-foreground mb-1.5"
                 >
                   Passengers
                 </label>
                 <div className="relative">
                   <Users
-                    className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400"
+                    className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-neutral-400"
                     aria-hidden="true"
                   />
                   <input
@@ -622,21 +645,24 @@ export function FareCalculatorBooking({
                         )
                       )
                     }
-                    className="w-full min-h-[46px] rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 pl-10 pr-3.5 py-2.5 text-sm font-mono tabular-nums text-slate-950 dark:text-white focus:border-amber-500 focus:outline-none focus:ring-2 focus:ring-amber-500/25"
+                    className="w-full min-h-[46px] rounded-lg border border-border bg-surface pl-10 pr-3.5 py-2.5 text-sm font-sans tabular-nums text-foreground focus:border-gold-500 focus:outline-none focus:ring-2 focus:ring-gold-500/25"
                   />
                 </div>
-                <p className="mt-1.5 text-xs text-slate-500 dark:text-slate-400">
+                <p className="mt-1.5 text-xs text-secondary-ink">
                   Max {activeVehicle.maxPassengers} guests
                 </p>
               </div>
             </div>
 
             {/* Step 6: Contact Info */}
-            <div className="pt-4 border-t border-slate-200 dark:border-slate-800 grid grid-cols-1 sm:grid-cols-2 gap-4">
+            </fieldset>
+            <fieldset hidden={step !== 2} className="min-w-0 space-y-5" aria-label="Contact details">
+              <h3 tabIndex={-1} ref={el => { stepHeading.current[2] = el; }} className="booking-step"><span>03 / 03</span>Contact details</h3>
+            <div className="pt-4 border-t border-border grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
                 <label
                   htmlFor="customer-name"
-                  className="block text-sm font-medium text-slate-800 dark:text-slate-200 mb-1.5"
+                  className="block text-sm font-medium text-foreground mb-1.5"
                 >
                   Your Full Name *
                 </label>
@@ -647,20 +673,20 @@ export function FareCalculatorBooking({
                   value={customerName}
                   onChange={(e) => setCustomerName(e.target.value)}
                   placeholder="e.g., Amit Kulkarni"
-                  className="w-full min-h-[46px] rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3.5 py-2.5 text-sm text-slate-950 dark:text-white placeholder:text-slate-400 focus:border-amber-500 focus:outline-none focus:ring-2 focus:ring-amber-500/25"
+                  className="w-full min-h-[46px] rounded-lg border border-border bg-surface px-3.5 py-2.5 text-sm text-foreground placeholder:text-neutral-400 focus:border-gold-500 focus:outline-none focus:ring-2 focus:ring-gold-500/25"
                 />
               </div>
 
               <div>
                 <label
                   htmlFor="customer-phone"
-                  className="block text-sm font-medium text-slate-800 dark:text-slate-200 mb-1.5"
+                  className="block text-sm font-medium text-foreground mb-1.5"
                 >
                   Mobile / WhatsApp Number *
                 </label>
                 <div className="relative">
                   <Phone
-                    className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400"
+                    className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-neutral-400"
                     aria-hidden="true"
                   />
                   <input
@@ -671,7 +697,7 @@ export function FareCalculatorBooking({
                     value={customerPhone}
                     onChange={(e) => setCustomerPhone(e.target.value)}
                     placeholder="10-digit mobile number"
-                    className="w-full min-h-[46px] rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 pl-10 pr-3.5 py-2.5 text-sm font-mono tabular-nums text-slate-950 dark:text-white placeholder:font-sans placeholder:text-slate-400 focus:border-amber-500 focus:outline-none focus:ring-2 focus:ring-amber-500/25"
+                    className="w-full min-h-[46px] rounded-lg border border-border bg-surface pl-10 pr-3.5 py-2.5 text-sm font-sans tabular-nums text-foreground placeholder:font-sans placeholder:text-neutral-400 focus:border-gold-500 focus:outline-none focus:ring-2 focus:ring-gold-500/25"
                   />
                 </div>
               </div>
@@ -679,7 +705,7 @@ export function FareCalculatorBooking({
               <div className="sm:col-span-2">
                 <label
                   htmlFor="trip-notes"
-                  className="block text-sm font-medium text-slate-800 dark:text-slate-200 mb-1.5"
+                  className="block text-sm font-medium text-foreground mb-1.5"
                 >
                   Special Requests (Optional)
                 </label>
@@ -689,15 +715,22 @@ export function FareCalculatorBooking({
                   value={notes}
                   onChange={(e) => setNotes(e.target.value)}
                   placeholder="e.g., 5 AM pickup, AC preference, roof carrier luggage, senior citizens"
-                  className="w-full min-h-[46px] rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3.5 py-2.5 text-sm text-slate-950 dark:text-white placeholder:text-slate-400 focus:border-amber-500 focus:outline-none focus:ring-2 focus:ring-amber-500/25"
+                  className="w-full min-h-[46px] rounded-lg border border-border bg-surface px-3.5 py-2.5 text-sm text-foreground placeholder:text-neutral-400 focus:border-gold-500 focus:outline-none focus:ring-2 focus:ring-gold-500/25"
                 />
               </div>
             </div>
 
+            </fieldset>
+            <div className="flex justify-between gap-3">
+              {step > 0 && <button type="button" className="rounded-lg border border-border px-4 py-2" onClick={() => moveToStep(step - 1)}>Back</button>}
+              {step < 2 && <button type="submit" className="ms-auto rounded-lg bg-primary px-5 py-3 text-primary-foreground hover:bg-primary-hover">
+                {step === 0 ? 'Continue to trip details' : 'Continue to contact details'}
+              </button>}
+            </div>
             {formError && (
               <div
                 role="alert"
-                className="rounded-lg border border-red-500/40 bg-red-500/10 px-4 py-3 text-sm text-red-700 dark:text-red-300"
+                className="rounded-lg border border-danger-500/40 bg-danger-500/10 px-4 py-3 text-sm text-danger-700 dark:text-danger-300"
               >
                 {formError}
               </div>
@@ -705,21 +738,21 @@ export function FareCalculatorBooking({
           </div>
 
           {/* Right Column: Sticky Live Fare Breakdown Card */}
-          <div className="lg:col-span-5 lg:sticky lg:top-24 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 sm:p-7">
-            <div className="flex items-start justify-between gap-3 pb-4 border-b border-slate-200 dark:border-slate-800">
+          <div className="lg:col-span-5 lg:sticky lg:top-24 brand-card rounded-2xl border border-border bg-surface p-6 sm:p-7">
+            <div className="flex items-start justify-between gap-3 pb-4 border-b border-border">
               <div>
-                <p className="text-xs font-medium text-amber-600 dark:text-amber-400">
+                <p className="text-xs font-medium text-accent-ink">
                   Live Fare Breakdown
                 </p>
-                <h3 className="mt-1 font-display text-xl font-bold text-slate-950 dark:text-white">
+                <h3 className="mt-1 font-display text-xl font-bold text-foreground">
                   {activeVehicle.name}
                 </h3>
-                <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+                <p className="mt-0.5 text-xs text-secondary-ink">
                   {getTripTypeLabel(tripType)} · {fare.days} {fare.days === 1 ? 'Day' : 'Days'} ·{' '}
                   {passengers} Guests
                 </p>
               </div>
-              <span className="font-mono text-xs font-semibold tabular-nums text-slate-700 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 px-2.5 py-1 rounded-md">
+              <span className="font-sans text-xs font-semibold tabular-nums text-foreground bg-neutral-100 dark:bg-neutral-800 px-2.5 py-1 rounded-md">
                 {businessConfig.currencySymbol}
                 {fare.ratePerKm}/km
               </span>
@@ -727,58 +760,58 @@ export function FareCalculatorBooking({
 
             <dl className="mt-5 space-y-3.5 text-sm">
               <div className="flex items-center justify-between gap-4">
-                <dt className="text-slate-600 dark:text-slate-400">
+                <dt className="text-secondary-ink">
                   Minimum Daily Running ({fare.days}d × {activeVehicle.minKmPerDay} km)
                 </dt>
-                <dd className="font-mono font-medium tabular-nums text-slate-800 dark:text-slate-200">
+                <dd className="font-sans font-medium tabular-nums text-foreground">
                   {fare.minRequiredKm.toLocaleString('en-IN')} km
                 </dd>
               </div>
 
               <div className="flex items-center justify-between gap-4">
-                <dt className="text-slate-600 dark:text-slate-400">
+                <dt className="text-secondary-ink">
                   Billable Distance{' '}
-                  <span className="text-xs text-slate-500">
+                  <span className="text-xs text-secondary-ink">
                     (max of {fare.estimatedKm} / {fare.minRequiredKm})
                   </span>
                 </dt>
-                <dd className="font-mono font-semibold tabular-nums text-slate-950 dark:text-white">
+                <dd className="font-sans font-semibold tabular-nums text-foreground">
                   {fare.billableKm.toLocaleString('en-IN')} km
                 </dd>
               </div>
 
               <div className="flex items-center justify-between gap-4">
-                <dt className="text-slate-600 dark:text-slate-400">
+                <dt className="text-secondary-ink">
                   Base Fare ({fare.billableKm} km × {businessConfig.currencySymbol}
                   {fare.ratePerKm})
                 </dt>
-                <dd className="font-mono font-semibold tabular-nums text-slate-950 dark:text-white">
+                <dd className="font-sans font-semibold tabular-nums text-foreground">
                   {formatCurrency(fare.baseFare)}
                 </dd>
               </div>
 
               <div className="flex items-center justify-between gap-4">
-                <dt className="text-slate-600 dark:text-slate-400">
+                <dt className="text-secondary-ink">
                   Driver Allowance ({fare.days}d × {businessConfig.currencySymbol}
                   {fare.driverAllowancePerDay})
                 </dt>
-                <dd className="font-mono font-semibold tabular-nums text-slate-950 dark:text-white">
+                <dd className="font-sans font-semibold tabular-nums text-foreground">
                   {formatCurrency(fare.driverAllowance)}
                 </dd>
               </div>
             </dl>
 
-            <div className="mt-6 pt-5 border-t border-slate-200 dark:border-slate-800">
+            <div className="mt-6 pt-5 border-t border-border">
               <div className="flex items-baseline justify-between gap-4">
-                <span className="text-sm font-semibold text-slate-900 dark:text-white">
+                <span className="text-sm font-semibold text-foreground">
                   Total Estimated Fare
                 </span>
-                <span className="font-mono text-3xl font-bold tabular-nums text-amber-600 dark:text-amber-400">
+                <span className="font-sans text-3xl font-bold tabular-nums text-accent-ink">
                   {formatCurrency(fare.totalEstimatedFare)}
                 </span>
               </div>
 
-              <p className="mt-3 rounded-lg bg-slate-100 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 px-3.5 py-2.5 text-xs leading-relaxed text-slate-600 dark:text-slate-400">
+              <p className="mt-3 rounded-lg bg-background border border-border px-3.5 py-2.5 text-xs leading-relaxed text-secondary-ink">
                 Toll, parking, and state border taxes extra as per actual receipts.
               </p>
 
@@ -787,10 +820,10 @@ export function FareCalculatorBooking({
                 busy: 'Unavailable. Choose another vehicle or change your dates.',
                 unknown: 'Live availability could not be loaded. Dates will be checked on submission.'
               }[availability]}</p>
-              <button
+              {step === 2 && <button
                 type="submit" 
                 disabled={isSubmitting || availability === 'busy' || availability === 'checking' || activeVehicle.status === 'maintenance'}
-                className="mt-5 inline-flex min-h-[50px] w-full items-center justify-center gap-2 rounded-lg bg-amber-600 px-5 py-3 text-sm sm:text-base font-semibold text-white transition-colors hover:bg-amber-500 disabled:opacity-60 cursor-pointer whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-500"
+                className="mt-5 inline-flex min-h-[50px] w-full items-center justify-center gap-2 rounded-lg bg-accent px-5 py-3 text-sm sm:text-base font-semibold text-accent-foreground transition-colors hover:bg-accent-hover disabled:opacity-60 cursor-pointer whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold-500"
               >
                 <CheckCircle2 className="h-5 w-5 shrink-0" aria-hidden="true" />
                 <span>
@@ -800,9 +833,9 @@ export function FareCalculatorBooking({
                     ? 'Submit Pre-Booking Request'
                     : 'Send Booking Request'}
                 </span>
-              </button>
+              </button>}
 
-              <p className="mt-3 text-center text-xs text-slate-500 dark:text-slate-400">
+              <p className="mt-3 text-center text-xs text-secondary-ink">
                 Your request goes straight to {businessConfig.ownerName}&apos;s admin dashboard. We
                 will call or message you shortly to confirm.
               </p>
@@ -817,21 +850,21 @@ export function FareCalculatorBooking({
           role="dialog"
           aria-modal="true"
           aria-labelledby="booking-confirmed-title"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/75 backdrop-blur-sm p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-neutral-950/75 backdrop-blur-sm p-4"
         >
-          <div className="w-full max-w-lg rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 sm:p-7 shadow-2xl">
+          <div className="w-full max-w-lg brand-card rounded-2xl border border-border bg-surface p-6 sm:p-7 shadow-2xl">
             <div className="flex items-start justify-between gap-4">
               <div className="flex items-center gap-3">
-                <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">
+                <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-positive-500/15 text-positive-600 dark:text-positive-400">
                   <CheckCircle2 className="h-6 w-6" aria-hidden="true" />
                 </div>
                 <div>
-                  <p className="text-xs font-mono font-semibold text-emerald-600 dark:text-emerald-400">
+                  <p className="text-xs font-sans tabular-nums font-semibold text-positive-600 dark:text-positive-400">
                     Request ID · {confirmedBooking.booking.id}
                   </p>
                   <h3
                     id="booking-confirmed-title"
-                    className="font-display text-xl font-bold text-slate-950 dark:text-white"
+                    className="font-display text-xl font-bold text-foreground"
                   >
                     Request Sent to Admin
                   </h3>
@@ -841,20 +874,20 @@ export function FareCalculatorBooking({
                 type="button"
                 onClick={() => setConfirmedBooking(null)}
                 aria-label="Close confirmation dialog"
-                className="rounded-lg p-2 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-white cursor-pointer"
+                className="rounded-lg p-2 text-neutral-500 hover:bg-neutral-100 dark:hover:bg-neutral-800 hover:text-neutral-900 dark:hover:text-white cursor-pointer"
               >
                 <X className="h-5 w-5" aria-hidden="true" />
               </button>
             </div>
 
-            <p className="mt-3 text-sm text-slate-600 dark:text-slate-300">
+            <p className="mt-3 text-sm text-secondary-ink">
               Your trip inquiry for{' '}
-              <strong className="text-slate-950 dark:text-white">
+              <strong className="text-foreground">
                 {confirmedBooking.booking.vehicleName}
               </strong>{' '}
               ({formatCurrency(confirmedBooking.booking.totalEstimatedFare)}) has been sent directly
               to {businessConfig.ownerName}. You will receive a confirmation call on{' '}
-              <strong className="text-slate-950 dark:text-white">
+              <strong className="text-foreground">
                 {confirmedBooking.booking.customerPhone}
               </strong>{' '}
               shortly.
@@ -863,7 +896,7 @@ export function FareCalculatorBooking({
             <p className="mt-4">Save this private code to track your booking.</p>
             <code className="block break-all select-all">{confirmedBooking.booking.trackingCode}</code>
 
-            <pre className="mt-4 max-h-48 overflow-y-auto whitespace-pre-wrap rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 p-3.5 text-xs font-mono leading-relaxed text-slate-700 dark:text-slate-300">
+            <pre className="mt-4 max-h-48 overflow-y-auto whitespace-pre-wrap rounded-xl border border-border bg-background p-3.5 text-xs font-sans tabular-nums leading-relaxed text-foreground">
               {confirmedBooking.messageText}
             </pre>
 
@@ -871,7 +904,7 @@ export function FareCalculatorBooking({
               <button
                 type="button"
                 onClick={() => setConfirmedBooking(null)}
-                className="inline-flex min-h-[46px] flex-1 items-center justify-center gap-2 rounded-lg bg-slate-900 dark:bg-amber-600 px-4 py-2.5 text-sm font-semibold text-white hover:opacity-90 transition-opacity cursor-pointer whitespace-nowrap"
+                className="inline-flex min-h-[46px] flex-1 items-center justify-center gap-2 rounded-lg bg-neutral-900 dark:bg-ocean px-4 py-2.5 text-sm font-semibold text-white hover:opacity-90 transition-opacity cursor-pointer whitespace-nowrap"
               >
                 <span>Done</span>
               </button>
@@ -879,11 +912,11 @@ export function FareCalculatorBooking({
               <button
                 type="button"
                 onClick={handleCopySummary}
-                className="inline-flex min-h-[46px] items-center justify-center gap-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-4 py-2.5 text-sm font-semibold text-slate-900 dark:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors cursor-pointer whitespace-nowrap"
+                className="inline-flex min-h-[46px] items-center justify-center gap-2 rounded-lg border border-border bg-white dark:bg-neutral-800 px-4 py-2.5 text-sm font-semibold text-foreground hover:bg-neutral-100 dark:hover:bg-neutral-700 transition-colors cursor-pointer whitespace-nowrap"
               >
                 {copiedSummary ? (
                   <>
-                    <Check className="h-4 w-4 text-emerald-500" aria-hidden="true" />
+                    <Check className="h-4 w-4 text-positive-500" aria-hidden="true" />
                     <span>Copied</span>
                   </>
                 ) : (

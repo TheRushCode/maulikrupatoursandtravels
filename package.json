@@ -11,7 +11,8 @@
     "typecheck": "tsc --noEmit",
     "test:integration": "npm --prefix server test",
     "start": "npm --prefix server start",
-    "seed:demo": "node server/seedDemo.js"
+    "seed:demo": "node server/seedDemo.js",
+    "test:e2e": "npm run build && node --test server/booking.browser.js"
   },
   "dependencies": {
     "@tailwindcss/vite": "^4.3.3",

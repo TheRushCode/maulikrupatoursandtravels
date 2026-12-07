@@ -21,16 +21,17 @@ const AdminDashboard = lazy(() => import('./components/AdminDashboard').then(mod
   default: module.AdminDashboard,
 })));
 
-function getInitialTheme(): 'dark' | 'light' {
+function getInitialTheme(): 'dark' | 'light' | 'system' {
   try {
-    return localStorage.getItem('sahyadri_theme') === 'light' ? 'light' : 'dark';
+    const saved = localStorage.getItem('sahyadri_theme');
+    return saved === 'light' || saved === 'dark' ? saved : 'system';
   } catch {
-    return 'dark';
+    return 'system';
   }
 }
 
 export default function App() {
-  const [theme, setTheme] = useState<'dark' | 'light'>(getInitialTheme);
+  const [theme, setTheme] = useState<'dark' | 'light' | 'system'>(getInitialTheme);
   const [vehicles, setVehicles] = useState<Vehicle[]>(DEFAULT_VEHICLES);
   const [bookings, setBookings] = useState<Booking[]>([]);
   const [blockedDates, setBlockedDates] = useState<BlockedDate[]>([]);
@@ -46,16 +47,16 @@ export default function App() {
   // Sync HTML .dark class and persist preference
   useEffect(() => {
     const root = document.documentElement;
-    if (theme === 'dark') {
-      root.classList.add('dark');
-    } else {
-      root.classList.remove('dark');
-    }
+    const media = window.matchMedia('(prefers-color-scheme: dark)');
+    const apply = () => root.classList.toggle('dark', theme === 'dark' || (theme === 'system' && media.matches));
+    apply();
+    media.addEventListener('change', apply);
     try {
       localStorage.setItem('sahyadri_theme', theme);
     } catch {
       // Ignore storage errors in private browsing
     }
+    return () => media.removeEventListener('change', apply);
   }, [theme]);
 
   // Load persisted state asynchronously on mount
@@ -166,14 +167,14 @@ export default function App() {
     vehicles.find((v) => v.id === 'force-cruiser')?.ratePerKm ?? 18;
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100">
+    <div className="min-h-screen bg-neutral-50 text-neutral-900 dark:bg-neutral-950 dark:text-neutral-100">
       <Navbar
         theme={theme}
-        onToggleTheme={() => setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'))}
+        onThemeChange={setTheme}
       />
 
       <main>
-        {loadError && <div role="alert" className="p-4 text-center bg-amber-100 text-slate-900">
+        {loadError && <div role="alert" className="p-4 text-center bg-gold-100 text-neutral-900">
           Live rates and availability could not be loaded. Displaying sample estimates.{' '}
           <button className="underline" onClick={() => setReload(n => n + 1)}>Retry</button>
         </div>}

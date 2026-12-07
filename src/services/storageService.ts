@@ -36,7 +36,7 @@ export const DEFAULT_VEHICLES: Vehicle[] = [
     driverAllowancePerDay: 500,
     isEstimatedRate: false,
     imageUrl: businessConfig.images.forceCruiser,
-    fallbackGradient: 'from-slate-800 via-slate-900 to-emerald-950',
+    fallbackGradient: 'from-neutral-800 via-neutral-900 to-positive-950',
     ctaLabelAvailable: 'Select & Book Cruiser',
     ctaLabelComingSoon: 'Pre-Book Cruiser',
   },
@@ -63,7 +63,7 @@ export const DEFAULT_VEHICLES: Vehicle[] = [
     driverAllowancePerDay: 700,
     isEstimatedRate: true,
     imageUrl: businessConfig.images.tempoTraveller,
-    fallbackGradient: 'from-slate-800 via-amber-950/60 to-slate-950',
+    fallbackGradient: 'from-neutral-800 via-gold-950/60 to-neutral-950',
     ctaLabelAvailable: 'Select & Book Traveller',
     ctaLabelComingSoon: 'Pre-Book for Future Dates',
   },
@@ -90,7 +90,7 @@ export const DEFAULT_TOUR_PACKAGES: TourPackage[] = [
     description:
       'Crisp mountain air, strawberry farms, and misty valley viewpoints without driving stress. Ideal for extended families and friend groups.',
     imageUrl: businessConfig.images.pkgHillStation,
-    fallbackGradient: 'from-emerald-950 via-slate-900 to-slate-950',
+    fallbackGradient: 'from-positive-950 via-neutral-900 to-neutral-950',
   },
   {
     id: 'pkg-temple-yatra',
@@ -112,7 +112,7 @@ export const DEFAULT_TOUR_PACKAGES: TourPackage[] = [
     description:
       'A peaceful, unhurried pilgrimage circuit covering Maharashtra’s most revered shrines with drivers who know temple timings and parking zones.',
     imageUrl: businessConfig.images.pkgTempleYatra,
-    fallbackGradient: 'from-amber-950 via-slate-900 to-slate-950',
+    fallbackGradient: 'from-gold-950 via-neutral-900 to-neutral-950',
   },
   {
     id: 'pkg-wedding-charter',
@@ -134,7 +134,7 @@ export const DEFAULT_TOUR_PACKAGES: TourPackage[] = [
     description:
       'Keep relatives moving together on time between home, hotels, and wedding venues. Book the Cruiser now or lock dates for our upcoming 20-seater.',
     imageUrl: businessConfig.images.pkgWeddingCharter,
-    fallbackGradient: 'from-amber-900/60 via-slate-900 to-slate-950',
+    fallbackGradient: 'from-gold-900/60 via-neutral-900 to-neutral-950',
   },
 ];
 

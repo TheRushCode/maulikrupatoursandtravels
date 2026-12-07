@@ -49,6 +49,7 @@ Use Node.js 24 and npm. Run the following in PowerShell from the project root.
 npm.cmd run lint
 npm.cmd run build
 npm.cmd --prefix server test
+npm.cmd run test:e2e
 ```
 
 The lint command runs TypeScript checking. The integration test requires `mongod` on PATH. It starts a temporary local database and API on unused ports and removes its test data afterward. It covers fare validation, booking submission, admin authentication, status updates, calendar privacy and maintenance availability.
@@ -65,3 +66,5 @@ For separate frontend and API hosts, set `VITE_API_URL=https://your-api.example/
 - If the frontend shows sample estimates or cannot reach the service, open the API readiness endpoint directly. Check the development proxy port or the production API origin.
 - If Atlas returns an authentication error, verify the database username and password in the connection string. Reset the database user's password in Atlas if needed, update the backend setting and restart the API.
 - If the owner session expires, sign in again. Changing `JWT_SECRET` invalidates existing sessions.
+
+The browser test builds the frontend and exercises guest booking, owner confirmation and guest tracking using isolated MongoDB and two independent browser sessions. Install the server development dependencies and have mongod on PATH. It uses installed Microsoft Edge by default. Set BROWSER_CHANNEL=chrome to use installed Google Chrome.

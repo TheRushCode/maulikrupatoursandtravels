@@ -24,7 +24,7 @@ export function BookingTracking() {
       <label htmlFor="tracking-code">Private code from your booking confirmation</label>
       <input id="tracking-code" required value={code} disabled={loading} onChange={e => setCode(e.target.value)}
         className="border rounded-lg p-3" autoComplete="off" />
-      <button disabled={loading} className="rounded-lg bg-amber-500 text-slate-950 p-3">
+      <button disabled={loading} className="rounded-lg bg-accent text-accent-foreground p-3">
         {loading ? 'Checking…' : 'Check booking status'}
       </button>
     </form>
