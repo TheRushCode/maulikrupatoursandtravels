@@ -16,8 +16,7 @@ export function ReviewsAndFaq({ testimonials, faqs }: ReviewsAndFaqProps) {
       className="py-14 sm:py-20 bg-slate-50 dark:bg-slate-950 border-b border-slate-200 dark:border-slate-800/80"
     >
       <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
-        {/* Testimonials */}
-        <div>
+        {testimonials.length > 0 && <div>
           <div className="max-w-2xl">
             <p className="text-sm font-medium text-amber-600 dark:text-amber-400">
               04. Families &amp; Groups Who Travel With Us
@@ -62,7 +61,7 @@ export function ReviewsAndFaq({ testimonials, faqs }: ReviewsAndFaqProps) {
               </figure>
             ))}
           </div>
-        </div>
+        </div>}
 
         {/* FAQ Accordion */}
         <div className="mt-16 sm:mt-20 grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-start">

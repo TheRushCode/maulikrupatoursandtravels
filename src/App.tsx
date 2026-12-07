@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react';
-import { AdminDashboard } from './components/AdminDashboard';
+import { BookingTracking } from './components/BookingTracking';
+import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
 import { FareCalculatorBooking, PrefillPayload } from './components/FareCalculatorBooking';
 import { FleetShowcase } from './components/FleetShowcase';
 import { Footer } from './components/Footer';
@@ -17,6 +17,10 @@ import {
 } from './services/storageService';
 import { BlockedDate, Booking, BookingStatus, TourPackage, Vehicle } from './types';
 
+const AdminDashboard = lazy(() => import('./components/AdminDashboard').then(module => ({
+  default: module.AdminDashboard,
+})));
+
 function getInitialTheme(): 'dark' | 'light' {
   try {
     return localStorage.getItem('sahyadri_theme') === 'light' ? 'light' : 'dark';
@@ -30,10 +34,13 @@ export default function App() {
   const [vehicles, setVehicles] = useState<Vehicle[]>(DEFAULT_VEHICLES);
   const [bookings, setBookings] = useState<Booking[]>([]);
   const [blockedDates, setBlockedDates] = useState<BlockedDate[]>([]);
-  const [tourPackages, setTourPackages] = useState<TourPackage[]>(DEFAULT_TOUR_PACKAGES);
+  const tourPackages = DEFAULT_TOUR_PACKAGES;
+  const [loadError, setLoadError] = useState(false);
+  const [reload, setReload] = useState(0);
 
   const [selectedVehicleId, setSelectedVehicleId] = useState<string>('force-cruiser');
   const [prefill, setPrefill] = useState<PrefillPayload | null>(null);
+  const [manual, setManual] = useState(false);
   const [adminOpen, setAdminOpen] = useState<boolean>(false);
 
   // Sync HTML .dark class and persist preference
@@ -55,23 +62,20 @@ export default function App() {
   useEffect(() => {
     let active = true;
     async function hydrate() {
-      const [loadedVehicles, loadedBookings, loadedBlocked, loadedPackages] = await Promise.all([
+      const [loadedVehicles, loadedBlocked] = await Promise.all([
         storageService.getVehicles(),
-        storageService.getBookings(),
         storageService.getBlockedDates(),
-        storageService.getTourPackages(),
       ]);
       if (!active) return;
       setVehicles(loadedVehicles);
-      setBookings(loadedBookings);
+      setLoadError(false);
       setBlockedDates(loadedBlocked);
-      setTourPackages(loadedPackages);
     }
-    hydrate();
+    hydrate().catch(() => { if (active) setLoadError(true); });
     return () => {
       active = false;
     };
-  }, []);
+  }, [reload]);
 
   const scrollToSection = (id: string) => {
     const el = document.getElementById(id);
@@ -94,7 +98,7 @@ export default function App() {
     setPrefill({
       vehicleId: pkg.recommendedVehicleId,
       tripType: pkg.tripType,
-      pickupLocation: 'Darphal, Solapur, Maharashtra', // Default pickup location for packages
+      pickupLocation: 'Pune',
       destination: pkg.destinations.join(', '),
       estimatedKm: pkg.estimatedKm,
       days: pkg.days,
@@ -105,10 +109,12 @@ export default function App() {
   };
 
   const handleBookingCreated = async (
-    payload: Omit<Booking, 'id' | 'createdAt' | 'status'>
+    payload: Omit<Booking, 'id' | 'createdAt' | 'status'>,
+    requestKey?: string
   ): Promise<Booking> => {
-    const { booking, bookings: updated } = await storageService.addBooking(payload);
-    setBookings(updated);
+    const booking = await storageService.addBooking(payload, requestKey, manual);
+    setManual(false);
+    if (storageService.hasAdminToken()) setBookings(current => [booking, ...current]);
     return booking;
   };
 
@@ -149,12 +155,12 @@ export default function App() {
     setBlockedDates(updated);
   };
 
-  const handleResetDemoData = async () => {
+  const handleResetDemoData = useCallback(async () => {
     const restored = await storageService.resetDemoData();
     setVehicles(restored.vehicles);
     setBookings(restored.bookings);
     setBlockedDates(restored.blockedDates);
-  };
+  }, []);
 
   const cruiserRate =
     vehicles.find((v) => v.id === 'force-cruiser')?.ratePerKm ?? 18;
@@ -167,6 +173,10 @@ export default function App() {
       />
 
       <main>
+        {loadError && <div role="alert" className="p-4 text-center bg-amber-100 text-slate-900">
+          Live rates and availability could not be loaded. Displaying sample estimates.{' '}
+          <button className="underline" onClick={() => setReload(n => n + 1)}>Retry</button>
+        </div>}
         <Hero
           cruiserRate={cruiserRate}
           onQuoteClick={() => scrollToSection('calculator')}
@@ -180,6 +190,8 @@ export default function App() {
           onSelectVehicle={handleSelectVehicleFromFleet}
         />
 
+        {manual && <p className="p-3 text-center">Recording an owner booking.{' '}
+          <button className="underline" onClick={() => setManual(false)}>Switch to customer inquiry</button></p>}
         <FareCalculatorBooking
           vehicles={vehicles}
           blockedDates={blockedDates}
@@ -199,14 +211,16 @@ export default function App() {
           testimonials={DEFAULT_TESTIMONIALS}
           faqs={DEFAULT_FAQS}
         />
+        <BookingTracking />
       </main>
 
       <Footer onOpenAdmin={() => setAdminOpen(true)} />
 
       <MobileActionBar onWhatsAppQuoteClick={() => scrollToSection('calculator')} />
 
-      <AdminDashboard
+      {adminOpen && <Suspense fallback={<div role="status">Loading owner dashboard…</div>}><AdminDashboard
         isOpen={adminOpen}
+        onManualBooking={() => { setManual(true); setAdminOpen(false); scrollToSection("calculator"); }}
         onClose={() => setAdminOpen(false)}
         vehicles={vehicles}
         bookings={bookings}
@@ -217,7 +231,7 @@ export default function App() {
         onAddBlockedDates={handleAddBlockedDates}
         onRemoveBlockedDate={handleRemoveBlockedDate}
         onResetDemoData={handleResetDemoData}
-      />
+      /></Suspense>}
     </div>
   );
 }

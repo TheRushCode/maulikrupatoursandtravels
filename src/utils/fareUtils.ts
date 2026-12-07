@@ -46,9 +46,9 @@ export function calculateTripDays(startDate: string, returnDate: string): number
   const [ry, rm, rd] = returnDate.split('-').map(Number);
   if (!sy || !sm || !sd || !ry || !rm || !rd) return 1;
 
-  const start = new Date(sy, sm - 1, sd);
-  const end = new Date(ry, rm - 1, rd);
-  const diffMs = end.getTime() - start.getTime();
+  const start = Date.UTC(sy, sm - 1, sd);
+  const end = Date.UTC(ry, rm - 1, rd);
+  const diffMs = end - start;
   if (diffMs < 0) return 1;
   return Math.floor(diffMs / (1000 * 60 * 60 * 24)) + 1;
 }
@@ -70,9 +70,9 @@ export function findBlockedDateConflicts(
   blockedDates: BlockedDate[]
 ): BlockedDate[] {
   if (!startDate) return [];
-  const selectedDates = new Set(getDatesInRange(startDate, returnDate || startDate));
+  const end = returnDate || startDate;
   return blockedDates.filter(
-    (entry) => entry.vehicleId === vehicleId && selectedDates.has(entry.date)
+    (entry) => entry.vehicleId === vehicleId && entry.date >= startDate && entry.date <= end
   );
 }
 

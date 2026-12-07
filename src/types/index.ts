@@ -26,6 +26,7 @@ export interface Vehicle {
 }
 
 export interface Booking {
+  trackingCode?: string;
   id: string;
   createdAt: string;
   vehicleId: string;

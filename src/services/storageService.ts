@@ -9,20 +9,8 @@ import {
   Vehicle,
 } from '../types';
 
-const STORAGE_KEYS = {
-  VEHICLES: 'sahyadri_vehicles_v1',
-  BOOKINGS: 'sahyadri_bookings_v1',
-  BLOCKED_DATES: 'sahyadri_blocked_dates_v1',
-};
-
-function offsetDateISO(daysFromToday: number): string {
-  const date = new Date();
-  date.setDate(date.getDate() + daysFromToday);
-  const year = date.getFullYear();
-  const month = String(date.getMonth() + 1).padStart(2, '0');
-  const day = String(date.getDate()).padStart(2, '0');
-  return `${year}-${month}-${day}`;
-}
+const API_BASE = import.meta.env.VITE_API_URL || '/api';
+const TOKEN_KEY = 'sahyadri_admin_token';
 
 export const DEFAULT_VEHICLES: Vehicle[] = [
   {
@@ -150,38 +138,7 @@ export const DEFAULT_TOUR_PACKAGES: TourPackage[] = [
   },
 ];
 
-export const DEFAULT_TESTIMONIALS: Testimonial[] = [
-  {
-    id: 'rev-1',
-    name: 'Prashant Kulkarni',
-    city: 'Kothrud, Pune',
-    tripSummary: '3-Day Bhimashankar & Shirdi Family Yatra',
-    vehicleUsed: 'Force Cruiser (12+1)',
-    quote:
-      'We travelled with 11 family members including my 74-year-old parents. Rajesh arrived 15 minutes before our 5:00 AM pickup, the Cruiser cabin was spotless, and the final bill matched the calculator estimate down to the last rupee.',
-    dateLabel: 'Last month',
-  },
-  {
-    id: 'rev-2',
-    name: 'Snehal & Vikram Patil',
-    city: 'Baner, Pune',
-    tripSummary: '2-Day Mahabaleshwar & Panchgani Reunion',
-    vehicleUsed: 'Force Cruiser (12+1)',
-    quote:
-      'Smooth, confident driving through the Ambenali and Pasarni ghats even in evening fog. All 10 suitcases fit securely on the roof carrier with waterproof tarpaulin, leaving the cabin comfortable for everyone.',
-    dateLabel: '2 months ago',
-  },
-  {
-    id: 'rev-3',
-    name: 'Anjali Deshpande',
-    city: 'Pimpri-Chinchwad',
-    tripSummary: 'Wedding Guest Transfers & Airport Drops',
-    vehicleUsed: 'Force Cruiser + Traveller Pre-Booking',
-    quote:
-      'Booked the Force Cruiser for three days during my brother’s wedding for continuous Pune airport pickups and venue drops. Zero delays, polite driver, and we have already pre-booked their upcoming Tempo Traveller for our winter Goa trip.',
-    dateLabel: '3 months ago',
-  },
-];
+export const DEFAULT_TESTIMONIALS: Testimonial[] = [];
 
 export const DEFAULT_FAQS: FaqItem[] = [
   {
@@ -216,212 +173,148 @@ export const DEFAULT_FAQS: FaqItem[] = [
   },
 ];
 
-function getInitialBlockedDates(): BlockedDate[] {
-  return [
-    {
-      id: 'blk-1',
-      vehicleId: 'force-cruiser',
-      date: offsetDateISO(3),
-      reason: 'Mahabaleshwar Family Trip (Confirmed)',
-      createdAt: new Date().toISOString(),
-    },
-    {
-      id: 'blk-2',
-      vehicleId: 'force-cruiser',
-      date: offsetDateISO(4),
-      reason: 'Mahabaleshwar Family Trip (Confirmed)',
-      createdAt: new Date().toISOString(),
-    },
-    {
-      id: 'blk-3',
-      vehicleId: 'force-cruiser',
-      date: offsetDateISO(9),
-      reason: 'Shirdi Darshan Group Booking',
-      createdAt: new Date().toISOString(),
-    },
-  ];
+function getAuthHeaders(): HeadersInit {
+  const token = sessionStorage.getItem(TOKEN_KEY);
+  return {
+    'Content-Type': 'application/json',
+    ...(token ? { Authorization: `Bearer ${token}` } : {}),
+  };
 }
 
-function getInitialBookings(): Booking[] {
-  return [
-    {
-      id: 'BK-2401',
-      createdAt: new Date(Date.now() - 1000 * 60 * 60 * 5).toISOString(),
-      vehicleId: 'force-cruiser',
-      vehicleName: 'Force Cruiser',
-      tripType: 'multi_day',
-      pickupLocation: 'Kothrud, Pune',
-      destination: 'Mahabaleshwar & Panchgani',
-      startDate: offsetDateISO(3),
-      returnDate: offsetDateISO(4),
-      days: 2,
-      estimatedKm: 600,
-      billableKm: 600,
-      passengers: 11,
-      customerName: 'Nitin Joshi',
-      customerPhone: '9822145678',
-      notes: 'Early 6 AM pickup preferred. Need roof carrier for 8 bags.',
-      baseFare: 10800,
-      driverAllowance: 1000,
-      totalEstimatedFare: 11800,
-      status: 'confirmed',
-      isPreBooking: false,
-    },
-    {
-      id: 'BK-2402',
-      createdAt: new Date(Date.now() - 1000 * 60 * 60 * 18).toISOString(),
-      vehicleId: 'force-cruiser',
-      vehicleName: 'Force Cruiser',
-      tripType: 'multi_day',
-      pickupLocation: 'Wakad, Pune',
-      destination: 'Bhimashankar, Trimbakeshwar & Shirdi',
-      startDate: offsetDateISO(12),
-      returnDate: offsetDateISO(14),
-      days: 3,
-      estimatedKm: 950,
-      billableKm: 950,
-      passengers: 10,
-      customerName: 'Sunita Shinde',
-      customerPhone: '9765432190',
-      notes: 'Senior citizens in group, please keep stops comfortable.',
-      baseFare: 17100,
-      driverAllowance: 1500,
-      totalEstimatedFare: 18600,
-      status: 'pending',
-      isPreBooking: false,
-    },
-    {
-      id: 'BK-2403',
-      createdAt: new Date(Date.now() - 1000 * 60 * 60 * 44).toISOString(),
-      vehicleId: 'tempo-traveller',
-      vehicleName: 'Force Tempo Traveller Bus',
-      tripType: 'round_trip',
-      pickupLocation: 'Hadapsar, Pune',
-      destination: 'Lonavala Resort Wedding Charter',
-      startDate: offsetDateISO(205),
-      returnDate: offsetDateISO(207),
-      days: 3,
-      estimatedKm: 900,
-      billableKm: 900,
-      passengers: 18,
-      customerName: 'Rohan Gaikwad',
-      customerPhone: '9890123456',
-      notes: 'Pre-booking inquiry for wedding guests — 18 people.',
-      baseFare: 23400,
-      driverAllowance: 2100,
-      totalEstimatedFare: 25500,
-      status: 'pending',
-      isPreBooking: true,
-    },
-  ];
-}
-
-function safeRead<T>(key: string, fallback: () => T): T {
+async function request(url: string, options?: RequestInit): Promise<Response> {
+  let res: Response;
   try {
-    const raw = localStorage.getItem(key);
-    if (!raw) {
-      const initial = fallback();
-      localStorage.setItem(key, JSON.stringify(initial));
-      return initial;
-    }
-    return JSON.parse(raw) as T;
+    res = await fetch(url, { signal: AbortSignal.timeout(15000), ...options });
   } catch {
-    return fallback();
+    throw new Error('Could not reach the booking service. Check your connection and try again.');
   }
+  if (res.status === 401 && !url.endsWith('/auth/login')) {
+    sessionStorage.removeItem(TOKEN_KEY);
+    throw new Error('Your owner session expired. Please sign in again.');
+  }
+  if (!res.ok && !(res.status === 401 && url.endsWith('/auth/login'))) {
+    const body = await res.json().catch(() => null);
+    throw new Error(body?.message || 'The service could not complete this request. Please try again.');
+  }
+  return res;
 }
 
-function safeWrite<T>(key: string, value: T): void {
-  try {
-    localStorage.setItem(key, JSON.stringify(value));
-  } catch {
-    // Storage quota or private mode fallback: keep app functional in memory
-  }
-}
-
-/**
- * Async storage service structured with Promises so swapping
- * localStorage for REST API calls later requires zero UI rewrites.
- */
 export const storageService = {
+  // --- ADMIN AUTH HELPERS ---
+  async loginAdmin(password: string): Promise<boolean> {
+    const res = await request(`${API_BASE}/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ password }),
+    });
+    if (!res.ok) return false;
+    const data = await res.json();
+    if (data.token) {
+      sessionStorage.setItem(TOKEN_KEY, data.token);
+      return true;
+    }
+    return false;
+  },
+
+  async logoutAdmin(): Promise<void> {
+    await request(API_BASE + "/auth/logout", { method: "POST", headers: getAuthHeaders(), body: "{}" });
+    sessionStorage.removeItem(TOKEN_KEY);
+  },
+
+  hasAdminToken(): boolean {
+    return Boolean(sessionStorage.getItem(TOKEN_KEY));
+  },
+
+  // --- VEHICLES ---
+  async trackBooking(code: string): Promise<{ vehicleName: string; startDate: string; returnDate: string; status: string }> {
+    const res = await request(API_BASE + '/tracking', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code }),
+    });
+    return res.json();
+  },
+
+  async isAvailable(vehicleId: string, startDate: string, returnDate: string): Promise<boolean> {
+    const params = new URLSearchParams({ vehicleId, startDate, returnDate });
+    const response = await request(API_BASE + '/availability?' + params);
+    return (await response.json()).available;
+  },
+
   async getVehicles(): Promise<Vehicle[]> {
-    return safeRead<Vehicle[]>(STORAGE_KEYS.VEHICLES, () => DEFAULT_VEHICLES);
+    const res = await request(`${API_BASE}/vehicles`);
+    const dbVehicles: Partial<Vehicle>[] = await res.json();
+    if (!dbVehicles.length) return DEFAULT_VEHICLES;
+
+    // Merge live DB rates/status with static UI metadata (images, specs, gradients)
+    return DEFAULT_VEHICLES.map((def) => {
+      const match = dbVehicles.find((v) => v.id === def.id);
+      return match ? { ...def, ...match } : def;
+    });
   },
 
   async updateVehicle(
     vehicleId: string,
     updates: Partial<
-      Pick<Vehicle, 'ratePerKm' | 'driverAllowancePerDay' | 'minKmPerDay' | 'status' | 'launchBadgeText' | 'isEstimatedRate'>
+      Pick<
+        Vehicle,
+        | 'ratePerKm'
+        | 'driverAllowancePerDay'
+        | 'minKmPerDay'
+        | 'status'
+        | 'launchBadgeText'
+        | 'isEstimatedRate'
+      >
     >
   ): Promise<Vehicle[]> {
-    const vehicles = await this.getVehicles();
-    const updated = vehicles.map((vehicle) => {
-      if (vehicle.id !== vehicleId) return vehicle;
-      const nextStatus = updates.status ?? vehicle.status;
-      let nextBadge = updates.launchBadgeText ?? vehicle.launchBadgeText;
-      let nextEstimated = updates.isEstimatedRate ?? vehicle.isEstimatedRate;
-
-      if (updates.status && !updates.launchBadgeText) {
-        if (nextStatus === 'available') {
-          nextBadge = 'Available Now';
-          nextEstimated = false;
-        } else if (nextStatus === 'coming_soon') {
-          nextBadge = `Arriving in ${businessConfig.fleetExpansionEta} — Pre-Bookings Open`;
-          nextEstimated = true;
-        } else if (nextStatus === 'maintenance') {
-          nextBadge = 'Scheduled Maintenance';
-        }
-      }
-
-      return {
-        ...vehicle,
-        ...updates,
-        status: nextStatus,
-        launchBadgeText: nextBadge,
-        isEstimatedRate: nextEstimated,
-      };
+    await request(`${API_BASE}/vehicles/${vehicleId}`, {
+      method: 'PUT',
+      headers: getAuthHeaders(),
+      body: JSON.stringify(updates),
     });
-    safeWrite(STORAGE_KEYS.VEHICLES, updated);
-    return updated;
+    return this.getVehicles();
   },
 
+  // --- BOOKINGS ---
   async getBookings(): Promise<Booking[]> {
-    return safeRead<Booking[]>(STORAGE_KEYS.BOOKINGS, getInitialBookings);
+    if (!this.hasAdminToken()) return [];
+    const res = await request(API_BASE + '/bookings', { headers: getAuthHeaders() });
+    return res.json();
   },
 
   async addBooking(
-    input: Omit<Booking, 'id' | 'createdAt' | 'status'>
-  ): Promise<{ booking: Booking; bookings: Booking[] }> {
-    const existing = await this.getBookings();
-    const nextNumber = 2404 + existing.length;
-    const booking: Booking = {
-      ...input,
-      id: `BK-${nextNumber}`,
-      createdAt: new Date().toISOString(),
-      status: 'pending',
-    };
-    const updated = [booking, ...existing];
-    safeWrite(STORAGE_KEYS.BOOKINGS, updated);
-    return { booking, bookings: updated };
+    input: Omit<Booking, 'id' | 'createdAt' | 'status'>,
+    requestKey?: string,
+    manual = false
+  ): Promise<Booking> {
+    const res = await request(API_BASE + (manual ? "/admin/bookings" : "/bookings"), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...(manual && getAuthHeaders()), ...(requestKey && { 'Idempotency-Key': requestKey }) },
+      body: JSON.stringify(input),
+    });
+    return res.json();
   },
 
   async updateBookingStatus(bookingId: string, status: BookingStatus): Promise<Booking[]> {
-    const existing = await this.getBookings();
-    const updated = existing.map((item) =>
-      item.id === bookingId ? { ...item, status } : item
-    );
-    safeWrite(STORAGE_KEYS.BOOKINGS, updated);
-    return updated;
+    await request(`${API_BASE}/bookings/${bookingId}`, {
+      method: 'PATCH',
+      headers: getAuthHeaders(),
+      body: JSON.stringify({ status }),
+    });
+    return this.getBookings();
   },
 
   async deleteBooking(bookingId: string): Promise<Booking[]> {
-    const existing = await this.getBookings();
-    const updated = existing.filter((item) => item.id !== bookingId);
-    safeWrite(STORAGE_KEYS.BOOKINGS, updated);
-    return updated;
+    await request(`${API_BASE}/bookings/${bookingId}`, {
+      method: 'DELETE',
+      headers: getAuthHeaders(),
+    });
+    return this.getBookings();
   },
 
-  async getBlockedDates(): Promise<BlockedDate[]> {
-    return safeRead<BlockedDate[]>(STORAGE_KEYS.BLOCKED_DATES, getInitialBlockedDates);
+  // --- BLOCKED DATES ---
+  async getBlockedDates(admin = false): Promise<BlockedDate[]> {
+    const endpoint = admin ? '/admin/blocked-dates' : '/blocked-dates';
+    const res = await request(API_BASE + endpoint, admin ? { headers: getAuthHeaders() } : {});
+    return res.json();
   },
 
   async addBlockedDate(
@@ -429,30 +322,24 @@ export const storageService = {
     date: string,
     reason: string
   ): Promise<BlockedDate[]> {
-    const existing = await this.getBlockedDates();
-    const alreadyExists = existing.some(
-      (item) => item.vehicleId === vehicleId && item.date === date
-    );
-    if (alreadyExists) {
-      return existing;
-    }
-    const entry: BlockedDate = {
-      id: `blk-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-      vehicleId,
-      date,
-      reason: reason.trim() || 'Booked / Unavailable',
-      createdAt: new Date().toISOString(),
-    };
-    const updated = [...existing, entry].sort((a, b) => a.date.localeCompare(b.date));
-    safeWrite(STORAGE_KEYS.BLOCKED_DATES, updated);
-    return updated;
+    await request(`${API_BASE}/blocked-dates`, {
+      method: 'POST',
+      headers: getAuthHeaders(),
+      body: JSON.stringify({
+        vehicleId,
+        date,
+        reason: reason.trim() || 'Booked / Unavailable',
+      }),
+    });
+    return this.getBlockedDates(true);
   },
 
   async removeBlockedDate(id: string): Promise<BlockedDate[]> {
-    const existing = await this.getBlockedDates();
-    const updated = existing.filter((item) => item.id !== id);
-    safeWrite(STORAGE_KEYS.BLOCKED_DATES, updated);
-    return updated;
+    await request(`${API_BASE}/blocked-dates/${id}`, {
+      method: 'DELETE',
+      headers: getAuthHeaders(),
+    });
+    return this.getBlockedDates(true);
   },
 
   async getTourPackages(): Promise<TourPackage[]> {
@@ -464,12 +351,11 @@ export const storageService = {
     bookings: Booking[];
     blockedDates: BlockedDate[];
   }> {
-    const vehicles = DEFAULT_VEHICLES;
-    const bookings = getInitialBookings();
-    const blockedDates = getInitialBlockedDates();
-    safeWrite(STORAGE_KEYS.VEHICLES, vehicles);
-    safeWrite(STORAGE_KEYS.BOOKINGS, bookings);
-    safeWrite(STORAGE_KEYS.BLOCKED_DATES, blockedDates);
+    const [vehicles, bookings, blockedDates] = await Promise.all([
+      this.getVehicles(),
+      this.getBookings(),
+      this.getBlockedDates(true),
+    ]);
     return { vehicles, bookings, blockedDates };
   },
 };

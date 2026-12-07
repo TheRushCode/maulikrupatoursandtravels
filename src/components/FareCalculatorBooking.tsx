@@ -1,4 +1,5 @@
-import { FormEvent, useEffect, useMemo, useState } from 'react';
+import { storageService } from '../services/storageService';
+import { FormEvent, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
   Calendar,
@@ -43,7 +44,8 @@ interface FareCalculatorBookingProps {
   onVehicleChange: (vehicleId: string) => void;
   prefill: PrefillPayload | null;
   onBookingCreated: (
-    payload: Omit<Booking, 'id' | 'createdAt' | 'status'>
+    payload: Omit<Booking, 'id' | 'createdAt' | 'status'>,
+    requestKey?: string
   ) => Promise<Booking>;
 }
 
@@ -84,6 +86,7 @@ export function FareCalculatorBooking({
     booking: Booking;
     messageText: string;
   } | null>(null);
+  const lastSubmission = useRef<{ fingerprint: string; key?: string } | null>(null);
   const [copiedSummary, setCopiedSummary] = useState<boolean>(false);
 
   const activeVehicle = useMemo(
@@ -138,6 +141,18 @@ export function FareCalculatorBooking({
 
   const effectiveReturnDate =
     tripType === 'one_way' ? startDate : returnDate < startDate ? startDate : returnDate;
+  const [availability, setAvailability] = useState<'checking' | 'open' | 'busy' | 'unknown'>('checking');
+  useEffect(() => {
+    let current = true;
+    setAvailability('checking');
+    const timer = setTimeout(() => {
+      storageService.isAvailable(selectedVehicleId, startDate, effectiveReturnDate)
+        .then(open => { if (current) setAvailability(open ? 'open' : 'busy'); })
+        .catch(() => { if (current) setAvailability('unknown'); });
+    }, 250);
+    return () => { current = false; clearTimeout(timer); };
+  }, [selectedVehicleId, startDate, effectiveReturnDate]);
+
   const days = useMemo(
     () => calculateTripDays(startDate, effectiveReturnDate),
     [startDate, effectiveReturnDate]
@@ -193,8 +208,8 @@ export function FareCalculatorBooking({
       return;
     }
 
-    if (!startDate) {
-      setFormError('Please select a travel start date.');
+    if (!startDate || startDate < getTodayISO()) {
+      setFormError('Choose today or a future travel date.');
       return;
     }
 
@@ -208,14 +223,14 @@ export function FareCalculatorBooking({
       return;
     }
 
-    if (cleanDigits.length < 10) {
+    if (!/^(?:91)?\d{10}$/.test(cleanDigits)) {
       setFormError('Please enter a valid 10-digit mobile number for booking confirmation.');
       return;
     }
 
     setIsSubmitting(true);
     try {
-      const booking = await onBookingCreated({
+      const payload = {
         vehicleId: activeVehicle.id,
         vehicleName: activeVehicle.name,
         tripType,
@@ -234,12 +249,20 @@ export function FareCalculatorBooking({
         driverAllowance: fare.driverAllowance,
         totalEstimatedFare: fare.totalEstimatedFare,
         isPreBooking: activeVehicle.status === 'coming_soon',
-      });
+      };
+      const fingerprint = JSON.stringify(payload);
+      if (lastSubmission.current?.fingerprint !== fingerprint) {
+        lastSubmission.current = { fingerprint, key: globalThis.crypto?.randomUUID?.() };
+      }
+      const booking = await onBookingCreated(payload, lastSubmission.current.key);
+      lastSubmission.current = null;
 
       const messageText = buildCustomerWhatsAppMessage(booking);
 
       setConfirmedBooking({ booking, messageText });
       setCopiedSummary(false);
+    } catch (error) {
+      setFormError(error instanceof Error ? error.message : "Could not confirm your inquiry. Please try again.");
     } finally {
       setIsSubmitting(false);
     }
@@ -512,8 +535,7 @@ export function FareCalculatorBooking({
                       <span className="font-mono font-semibold">
                         {dateConflicts.map((c) => formatReadableDate(c.date)).join(', ')}
                       </span>
-                      . Please pick nearby open dates or submit anyway to request an alternate
-                      partner vehicle.
+                      . Choose another vehicle or nearby open dates.
                     </p>
                   </div>
                 </div>
@@ -760,16 +782,21 @@ export function FareCalculatorBooking({
                 Toll, parking, and state border taxes extra as per actual receipts.
               </p>
 
+              <p role="status" className="mt-3 text-sm">{{
+                checking: 'Checking travel dates…', open: 'Available for these dates.',
+                busy: 'Unavailable. Choose another vehicle or change your dates.',
+                unknown: 'Live availability could not be loaded. Dates will be checked on submission.'
+              }[availability]}</p>
               <button
-                type="submit"
-                disabled={isSubmitting}
+                type="submit" 
+                disabled={isSubmitting || availability === 'busy' || availability === 'checking' || activeVehicle.status === 'maintenance'}
                 className="mt-5 inline-flex min-h-[50px] w-full items-center justify-center gap-2 rounded-lg bg-amber-600 px-5 py-3 text-sm sm:text-base font-semibold text-white transition-colors hover:bg-amber-500 disabled:opacity-60 cursor-pointer whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-500"
               >
                 <CheckCircle2 className="h-5 w-5 shrink-0" aria-hidden="true" />
                 <span>
                   {isSubmitting
                     ? 'Sending Request...'
-                    : isPreBooking
+                    : activeVehicle.status === 'maintenance' ? 'Vehicle under maintenance' : isPreBooking
                     ? 'Submit Pre-Booking Request'
                     : 'Send Booking Request'}
                 </span>
@@ -832,6 +859,9 @@ export function FareCalculatorBooking({
               </strong>{' '}
               shortly.
             </p>
+
+            <p className="mt-4">Save this private code to track your booking.</p>
+            <code className="block break-all select-all">{confirmedBooking.booking.trackingCode}</code>
 
             <pre className="mt-4 max-h-48 overflow-y-auto whitespace-pre-wrap rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 p-3.5 text-xs font-mono leading-relaxed text-slate-700 dark:text-slate-300">
               {confirmedBooking.messageText}

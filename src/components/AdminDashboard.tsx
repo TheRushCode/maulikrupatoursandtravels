@@ -1,4 +1,4 @@
-import { FormEvent, useMemo, useState } from 'react';
+import { FormEvent, useEffect, useMemo, useState } from 'react';
 import {
   Calendar,
   CalendarPlus,
@@ -17,6 +17,7 @@ import {
   X,
 } from 'lucide-react';
 import { businessConfig } from '../config/businessConfig';
+import { storageService } from '../services/storageService';
 import { BlockedDate, Booking, BookingStatus, Vehicle, VehicleStatus } from '../types';
 import {
   buildOwnerReplyMessage,
@@ -30,6 +31,7 @@ import {
 
 interface AdminDashboardProps {
   isOpen: boolean;
+  onManualBooking: () => void;
   onClose: () => void;
   vehicles: Vehicle[];
   bookings: Booking[];
@@ -39,7 +41,15 @@ interface AdminDashboardProps {
   onUpdateVehicle: (
     vehicleId: string,
     updates: Partial<
-      Pick<Vehicle, 'ratePerKm' | 'driverAllowancePerDay' | 'minKmPerDay' | 'status' | 'launchBadgeText' | 'isEstimatedRate'>
+      Pick<
+        Vehicle,
+        | 'ratePerKm'
+        | 'driverAllowancePerDay'
+        | 'minKmPerDay'
+        | 'status'
+        | 'launchBadgeText'
+        | 'isEstimatedRate'
+      >
     >
   ) => Promise<void>;
   onAddBlockedDates: (vehicleId: string, dates: string[], reason: string) => Promise<void>;
@@ -71,6 +81,7 @@ const STATUS_BADGE_MAP: Record<BookingStatus, { label: string; className: string
 export function AdminDashboard({
   isOpen,
   onClose,
+  onManualBooking,
   vehicles,
   bookings,
   blockedDates,
@@ -81,10 +92,36 @@ export function AdminDashboard({
   onRemoveBlockedDate,
   onResetDemoData,
 }: AdminDashboardProps) {
-  const [isAuthenticated, setIsAuthenticated] = useState(false);
+  const [isAuthenticated, setIsAuthenticated] = useState(() =>
+    storageService.hasAdminToken()
+  );
   const [pinInput, setPinInput] = useState('');
   const [pinError, setPinError] = useState<string | null>(null);
+  const [isLoggingIn, setIsLoggingIn] = useState(false);
   const [activeTab, setActiveTab] = useState<AdminTab>('inquiries');
+
+  // Local mirror of bookings so logging in fetches fresh MongoDB inquiries immediately
+  const [liveBookings, setLiveBookings] = useState<Booking[]>(bookings);
+
+  useEffect(() => {
+    setLiveBookings(bookings);
+  }, [bookings]);
+
+  const [actionError, setActionError] = useState('');
+  const reportError = (error: unknown) => {
+    const message = error instanceof Error ? error.message : 'Request failed. Please retry.';
+    setActionError(message);
+    if (!storageService.hasAdminToken()) {
+      setIsAuthenticated(false);
+      setPinError(message);
+    }
+  };
+  useEffect(() => {
+    if (isOpen && isAuthenticated) {
+      setActionError('');
+      onResetDemoData().catch(reportError);
+    }
+  }, [isOpen, isAuthenticated, onResetDemoData]);
 
   // Inquiries state
   const [statusFilter, setStatusFilter] = useState<'all' | BookingStatus>('all');
@@ -124,7 +161,7 @@ export function AdminDashboard({
 
   const filteredBookings = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    return bookings.filter((b) => {
+    return liveBookings.filter((b) => {
       if (statusFilter !== 'all' && b.status !== statusFilter) return false;
       if (!q) return true;
       return (
@@ -135,7 +172,7 @@ export function AdminDashboard({
         b.id.toLowerCase().includes(q)
       );
     });
-  }, [bookings, statusFilter, searchQuery]);
+  }, [liveBookings, statusFilter, searchQuery]);
 
   const vehicleBlockedList = useMemo(
     () =>
@@ -169,15 +206,41 @@ export function AdminDashboard({
 
   if (!isOpen) return null;
 
-  const handleLoginSubmit = (e: FormEvent) => {
+  const handleLoginSubmit = async (e: FormEvent) => {
     e.preventDefault();
-    if (pinInput.trim() === businessConfig.adminPassword) {
-      setIsAuthenticated(true);
-      setPinError(null);
-      setPinInput('');
-    } else {
-      setPinError('Incorrect PIN. Please check businessConfig.ts or enter the default PIN.');
+    setPinError(null);
+    setIsLoggingIn(true);
+    try {
+      const ok = await storageService.loginAdmin(pinInput.trim());
+      if (ok) {
+        setIsAuthenticated(true);
+        setPinInput('');
+      } else {
+        setPinError('Incorrect admin password. Please check server/.env ADMIN_PASSWORD.');
+      }
+    } catch (error) {
+      reportError(error);
+    } finally {
+      setIsLoggingIn(false);
     }
+  };
+
+  const handleLogout = async () => {
+    await storageService.logoutAdmin();
+    setIsAuthenticated(false);
+  };
+
+  const handleStatusChange = async (bookingId: string, status: BookingStatus) => {
+    await onUpdateBookingStatus(bookingId, status);
+    setLiveBookings((prev) =>
+      prev.map((b) => (b.id === bookingId ? { ...b, status } : b))
+    );
+  };
+
+  const handleDelete = async (bookingId: string) => {
+    await onDeleteBooking(bookingId);
+    setLiveBookings((prev) => prev.filter((b) => b.id !== bookingId));
+    setPendingDeleteId(null);
   };
 
   const getDraftForVehicle = (vehicle: Vehicle) => {
@@ -223,7 +286,7 @@ export function AdminDashboard({
       ratePerKm: Math.max(1, Number(draft.ratePerKm) || vehicle.ratePerKm),
       driverAllowancePerDay: Math.max(
         0,
-        Number(draft.driverAllowancePerDay) || vehicle.driverAllowancePerDay
+        Number(draft.driverAllowancePerDay)
       ),
       minKmPerDay: Math.max(50, Number(draft.minKmPerDay) || vehicle.minKmPerDay),
       status: draft.status,
@@ -271,7 +334,7 @@ export function AdminDashboard({
     setTimeout(() => setBlockedFromBookingId(null), 2500);
   };
 
-  const pendingCount = bookings.filter((b) => b.status === 'pending').length;
+  const pendingCount = liveBookings.filter((b) => b.status === 'pending').length;
   const availableVehicleCount = vehicles.filter((v) => v.status === 'available').length;
   const upcomingBlockedCount = blockedDates.filter((d) => d.date >= today).length;
 
@@ -294,10 +357,11 @@ export function AdminDashboard({
             </p>
           </div>
           <div className="flex items-center gap-2">
+            {isAuthenticated && <button onClick={onManualBooking} className="rounded-lg border px-3 py-2 text-sm">Record booking</button>}
             {isAuthenticated && (
               <button
                 type="button"
-                onClick={() => setIsAuthenticated(false)}
+                onClick={() => handleLogout().catch(reportError)}
                 className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 dark:border-slate-700 px-3 py-2 text-xs font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer whitespace-nowrap"
               >
                 <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
@@ -315,6 +379,12 @@ export function AdminDashboard({
           </div>
         </div>
 
+        {isAuthenticated && actionError && <div role="alert" className="p-3 text-center bg-amber-100 text-slate-900">
+          {actionError}{' '}<button className="underline" onClick={() => {
+            setActionError('');
+            onResetDemoData().catch(reportError);
+          }}>Refresh data</button>
+        </div>}
         {/* Auth Gate OR Dashboard Body */}
         {!isAuthenticated ? (
           <div className="p-6 sm:p-12 flex justify-center">
@@ -326,11 +396,11 @@ export function AdminDashboard({
                 <KeyRound className="h-5 w-5" aria-hidden="true" />
               </div>
               <h3 className="font-display text-xl font-bold text-slate-950 dark:text-white">
-                Owner PIN Required
+                Owner Login Required
               </h3>
               <p className="mt-1.5 text-sm text-slate-600 dark:text-slate-400">
-                Enter your owner PIN to view customer inquiries, update per-km rates, or block
-                booked dates.
+                Enter your owner password to view live customer inquiries from MongoDB, update
+                per-km rates, or block booked dates.
               </p>
 
               <div className="mt-5">
@@ -338,24 +408,24 @@ export function AdminDashboard({
                   htmlFor="admin-pin"
                   className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5"
                 >
-                  Admin PIN
+                  Admin Password
                 </label>
                 <input
                   id="admin-pin"
                   type="password"
-                  inputMode="numeric"
                   autoFocus
+                  required
                   value={pinInput}
                   onChange={(e) => {
                     setPinInput(e.target.value);
                     setPinError(null);
                   }}
-                  placeholder="Enter PIN (default: 1234)"
-                  className="w-full min-h-[46px] rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3.5 py-2.5 text-base font-mono tracking-widest text-slate-950 dark:text-white focus:border-amber-500 focus:outline-none focus:ring-2 focus:ring-amber-500/25"
+                  placeholder="Enter admin password"
+                  className="w-full min-h-[46px] rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3.5 py-2.5 text-base font-mono tracking-wider text-slate-950 dark:text-white focus:border-amber-500 focus:outline-none focus:ring-2 focus:ring-amber-500/25"
                 />
                 <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">
-                  Default demo PIN is <span className="font-mono font-semibold">1234</span>{' '}
-                  (customizable in <span className="font-mono">businessConfig.ts</span>).
+                  Configured in <span className="font-mono">server/.env</span> (
+                  <span className="font-mono font-semibold">ADMIN_PASSWORD</span>).
                 </p>
               </div>
 
@@ -367,9 +437,10 @@ export function AdminDashboard({
 
               <button
                 type="submit"
-                className="mt-5 min-h-[46px] w-full rounded-lg bg-amber-500 px-4 py-2.5 text-sm font-semibold text-slate-950 hover:bg-amber-400 transition-colors cursor-pointer"
+                disabled={isLoggingIn}
+                className="mt-5 min-h-[46px] w-full rounded-lg bg-amber-500 px-4 py-2.5 text-sm font-semibold text-slate-950 hover:bg-amber-400 disabled:opacity-60 transition-colors cursor-pointer"
               >
-                Unlock Dashboard
+                {isLoggingIn ? 'Verifying...' : 'Unlock Dashboard'}
               </button>
             </form>
           </div>
@@ -380,7 +451,7 @@ export function AdminDashboard({
               <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4">
                 <p className="text-xs text-slate-500 dark:text-slate-400">Total Inquiries</p>
                 <p className="mt-1 font-mono text-2xl font-bold tabular-nums text-slate-950 dark:text-white">
-                  {bookings.length}
+                  {liveBookings.length}
                 </p>
               </div>
               <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4">
@@ -421,7 +492,7 @@ export function AdminDashboard({
                 }`}
               >
                 <ClipboardList className="h-4 w-4 shrink-0" aria-hidden="true" />
-                <span>Trip Inquiries ({bookings.length})</span>
+                <span>Trip Inquiries ({liveBookings.length})</span>
               </button>
 
               <button
@@ -573,17 +644,17 @@ export function AdminDashboard({
                                   aria-label={`Change status for ${booking.id}`}
                                   value={booking.status}
                                   onChange={(e) =>
-                                    onUpdateBookingStatus(
+                                    handleStatusChange(
                                       booking.id,
                                       e.target.value as BookingStatus
-                                    )
+                                    ).catch(reportError)
                                   }
                                   className="min-h-[38px] rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-2.5 py-1.5 text-xs font-semibold text-slate-900 dark:text-white cursor-pointer"
                                 >
-                                  <option value="pending">Pending</option>
-                                  <option value="confirmed">Confirmed</option>
-                                  <option value="completed">Completed</option>
-                                  <option value="cancelled">Cancelled</option>
+                                  <option disabled={booking.status !== 'pending'} value="pending">Pending</option>
+                                  <option disabled={!['pending','confirmed'].includes(booking.status)} value="confirmed">Confirmed</option>
+                                  <option disabled={!['confirmed','completed'].includes(booking.status)} value="completed">Completed</option>
+                                  <option disabled={booking.status === 'completed'} value="cancelled">Cancelled</option>
                                 </select>
 
                                 <a
@@ -598,7 +669,7 @@ export function AdminDashboard({
 
                                 <button
                                   type="button"
-                                  onClick={() => handleBlockBookingDates(booking)}
+                                  onClick={() => handleBlockBookingDates(booking).catch(reportError)}
                                   className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-1.5 text-xs font-medium text-slate-700 dark:text-slate-200 hover:border-amber-500/60 cursor-pointer whitespace-nowrap"
                                 >
                                   {blockedFromBookingId === booking.id ? (
@@ -618,10 +689,7 @@ export function AdminDashboard({
                                   <div className="inline-flex items-center gap-1">
                                     <button
                                       type="button"
-                                      onClick={async () => {
-                                        await onDeleteBooking(booking.id);
-                                        setPendingDeleteId(null);
-                                      }}
+                                      onClick={() => handleDelete(booking.id).catch(reportError)}
                                       className="min-h-[38px] rounded-lg bg-red-600 px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-red-500 cursor-pointer"
                                     >
                                       Confirm Delete
@@ -785,7 +853,7 @@ export function AdminDashboard({
                       <div className="flex flex-wrap items-center gap-2 pt-2">
                         <button
                           type="button"
-                          onClick={() => handleSaveVehicle(vehicle)}
+                          onClick={() => handleSaveVehicle(vehicle).catch(reportError)}
                           className="inline-flex min-h-[42px] flex-1 items-center justify-center gap-2 rounded-lg bg-amber-500 px-4 py-2 text-sm font-semibold text-slate-950 hover:bg-amber-400 transition-colors cursor-pointer whitespace-nowrap"
                         >
                           {isSaved ? (
@@ -804,7 +872,7 @@ export function AdminDashboard({
                         {vehicle.status === 'coming_soon' && (
                           <button
                             type="button"
-                            onClick={async () => {
+                            onClick={() => (async () => {
                               updateDraftField(vehicle, 'status', 'available');
                               await onUpdateVehicle(vehicle.id, {
                                 status: 'available',
@@ -813,7 +881,7 @@ export function AdminDashboard({
                               });
                               setSavedVehicleId(vehicle.id);
                               setTimeout(() => setSavedVehicleId(null), 2000);
-                            }}
+                            })().catch(reportError)}
                             className="inline-flex min-h-[42px] items-center justify-center gap-1.5 rounded-lg border border-emerald-500/40 bg-emerald-500/15 px-3.5 py-2 text-xs font-semibold text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500 hover:text-white transition-colors cursor-pointer whitespace-nowrap"
                           >
                             <span>Mark Delivered &amp; Available</span>
@@ -910,8 +978,12 @@ export function AdminDashboard({
                         <button
                           key={iso}
                           type="button"
-                          onClick={() => handleCalendarDayClick(iso)}
-                          title={blocked ? `Booked: ${blocked.reason} (Click to unblock)` : 'Click to mark as booked'}
+                          onClick={() => handleCalendarDayClick(iso).catch(reportError)}
+                          title={
+                            blocked
+                              ? `Booked: ${blocked.reason} (Click to unblock)`
+                              : 'Click to mark as booked'
+                          }
                           className={`h-10 rounded-lg font-mono text-xs font-semibold tabular-nums transition-colors cursor-pointer border ${
                             blocked
                               ? 'border-red-500/50 bg-red-500/20 text-red-800 dark:text-red-200 hover:bg-red-500/30'
@@ -932,7 +1004,7 @@ export function AdminDashboard({
                 {/* Right: Block Date Range Form & Active Blocked List */}
                 <div className="lg:col-span-5 space-y-4">
                   <form
-                    onSubmit={handleQuickBlockRange}
+                    onSubmit={e => handleQuickBlockRange(e).catch(reportError)}
                     className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 space-y-3.5"
                   >
                     <h4 className="font-display text-base font-bold text-slate-950 dark:text-white">
@@ -1015,7 +1087,7 @@ export function AdminDashboard({
                             </div>
                             <button
                               type="button"
-                              onClick={() => onRemoveBlockedDate(entry.id)}
+                              onClick={() => onRemoveBlockedDate(entry.id).catch(reportError)}
                               className="shrink-0 rounded-md border border-slate-200 dark:border-slate-700 px-2.5 py-1 text-xs font-medium text-red-600 dark:text-red-400 hover:bg-red-500/10 cursor-pointer"
                             >
                               Unblock
@@ -1031,20 +1103,20 @@ export function AdminDashboard({
 
             {/* Admin Footer Bar */}
             <div className="pt-4 border-t border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3 text-xs text-slate-500 dark:text-slate-400">
-              <span>All changes save automatically to browser storage and update the live site.</span>
+              <span>All changes sync live with MongoDB and update the public site.</span>
               {resetConfirmOpen ? (
                 <div className="inline-flex items-center gap-2">
-                  <span>Restore default demo data?</span>
+                  <span>Refresh data from server?</span>
                   <button
                     type="button"
-                    onClick={async () => {
+                    onClick={() => (async () => {
                       await onResetDemoData();
                       setFleetDrafts({});
                       setResetConfirmOpen(false);
-                    }}
+                    })().catch(reportError)}
                     className="rounded-md bg-amber-500 px-2.5 py-1 font-semibold text-slate-950 cursor-pointer"
                   >
-                    Yes, Reset
+                    Yes, Refresh
                   </button>
                   <button
                     type="button"
@@ -1061,7 +1133,7 @@ export function AdminDashboard({
                   className="inline-flex items-center gap-1.5 text-slate-600 dark:text-slate-400 hover:text-amber-600 dark:hover:text-amber-400 cursor-pointer"
                 >
                   <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>Reset Demo Data</span>
+                  <span>Sync Server Data</span>
                 </button>
               )}
             </div>
