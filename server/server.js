@@ -1,7 +1,7 @@
 import { active, conflict, lockVehicle, checkDates } from "./availability.js";
 import { createHash, createHmac, timingSafeEqual, randomUUID } from 'node:crypto';
 import path from 'node:path';
-import { seedInitialData } from './seedFleet.js';
+import { seedInitialData, fleetTemplates } from './seedFleet.js';
 import express from 'express';
 import mongoose from 'mongoose';
 import cors from 'cors';
@@ -218,6 +218,14 @@ app.delete('/api/bookings/:id', requireAdmin, async (req, res) => {
     { $set: { archivedAt: new Date() } });
   if (!archived) throw conflict('Cancel or complete the booking before archiving it.');
   res.json({ success: true });
+});
+
+app.post('/api/admin/vehicles/:id', requireAdmin, async (req, res) => {
+  const template = fleetTemplates.find(vehicle => vehicle.id === req.params.id);
+  if (!template) throw invalid('Unknown vehicle.');
+  const vehicle = await Vehicle.findOneAndUpdate({ id: template.id }, { $setOnInsert: template },
+    { upsert: true, new: true, runValidators: true });
+  res.json(vehicle);
 });
 
 app.put('/api/vehicles/:id', requireAdmin, async (req, res) => {

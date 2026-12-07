@@ -1,3 +1,4 @@
+import { businessConfig } from './config/businessConfig';
 import { BookingTracking } from './components/BookingTracking';
 import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
 import { FareCalculatorBooking, PrefillPayload } from './components/FareCalculatorBooking';
@@ -12,7 +13,7 @@ import {
   DEFAULT_FAQS,
   DEFAULT_TESTIMONIALS,
   DEFAULT_TOUR_PACKAGES,
-  DEFAULT_VEHICLES,
+
   storageService,
 } from './services/storageService';
 import { BlockedDate, Booking, BookingStatus, TourPackage, Vehicle } from './types';
@@ -32,7 +33,7 @@ function getInitialTheme(): 'dark' | 'light' | 'system' {
 
 export default function App() {
   const [theme, setTheme] = useState<'dark' | 'light' | 'system'>(getInitialTheme);
-  const [vehicles, setVehicles] = useState<Vehicle[]>(DEFAULT_VEHICLES);
+  const [vehicles, setVehicles] = useState<Vehicle[]>([]);
   const [bookings, setBookings] = useState<Booking[]>([]);
   const [blockedDates, setBlockedDates] = useState<BlockedDate[]>([]);
   const tourPackages = DEFAULT_TOUR_PACKAGES;
@@ -175,7 +176,7 @@ export default function App() {
 
       <main>
         {loadError && <div role="alert" className="p-4 text-center bg-gold-100 text-neutral-900">
-          Live rates and availability could not be loaded. Displaying sample estimates.{' '}
+          Live rates and availability could not be loaded. Please retry.{' '}
           <button className="underline" onClick={() => setReload(n => n + 1)}>Retry</button>
         </div>}
         <Hero
@@ -193,14 +194,17 @@ export default function App() {
 
         {manual && <p className="p-3 text-center">Recording an owner booking.{' '}
           <button className="underline" onClick={() => setManual(false)}>Switch to customer inquiry</button></p>}
-        <FareCalculatorBooking
+        {vehicles.length > 0 ? <FareCalculatorBooking
           vehicles={vehicles}
           blockedDates={blockedDates}
           selectedVehicleId={selectedVehicleId}
           onVehicleChange={setSelectedVehicleId}
           prefill={prefill}
           onBookingCreated={handleBookingCreated}
-        />
+        /> : <section id="calculator" className="mx-auto max-w-6xl p-6"><h2 className="text-xl font-bold">Online booking</h2>
+          <p>Online vehicle availability is currently unavailable. Contact the booking desk for assistance.</p>
+          <a className="underline" href={'tel:+' + businessConfig.whatsappNumber}>Call {businessConfig.displayPhone}</a>
+        </section>}
 
         <TourPackages
           packages={tourPackages}

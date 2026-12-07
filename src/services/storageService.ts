@@ -242,13 +242,17 @@ export const storageService = {
   async getVehicles(): Promise<Vehicle[]> {
     const res = await request(`${API_BASE}/vehicles`);
     const dbVehicles: Partial<Vehicle>[] = await res.json();
-    if (!dbVehicles.length) return DEFAULT_VEHICLES;
+
 
     // Merge live DB rates/status with static UI metadata (images, specs, gradients)
-    return DEFAULT_VEHICLES.map((def) => {
+    return DEFAULT_VEHICLES.filter(def => dbVehicles.some(vehicle => vehicle.id === def.id)).map((def) => {
       const match = dbVehicles.find((v) => v.id === def.id);
       return match ? { ...def, ...match } : def;
     });
+  },
+
+  async publishVehicle(id: string): Promise<void> {
+    await request(API_BASE + '/admin/vehicles/' + encodeURIComponent(id), { method: 'POST', headers: getAuthHeaders(), body: '{}' });
   },
 
   async updateVehicle(

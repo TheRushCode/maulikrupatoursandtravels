@@ -11,6 +11,12 @@ function request(endpoint, method = 'GET', body, token, requestKey) {
 test('customer quote, owner workflow, public calendar and fleet updates', async () => {
   const fleet = await (await request('/vehicles')).json();
   assert.equal(fleet.length, 2);
+  const { default: mongoose } = await import('mongoose');
+  await mongoose.connection.collection('vehicles').deleteOne({ id: 'force-cruiser' });
+  assert.equal((await request('/admin/vehicles/force-cruiser', 'POST', {})).status, 401);
+  const setupLogin = await request('/auth/login', 'POST', { password: ownerPassword });
+  const { token: setupToken } = await setupLogin.json();
+  assert.equal((await request('/admin/vehicles/force-cruiser', 'POST', {}, setupToken)).status, 200);
   const input = { vehicleId: 'force-cruiser', tripType: 'round_trip', startDate: '2099-06-01',
     returnDate: '2099-06-02', passengers: 4, estimatedKm: 100, customerName: 'Test Guest',
     customerPhone: '9000000000', pickupLocation: 'Pune', destination: 'Nashik' };

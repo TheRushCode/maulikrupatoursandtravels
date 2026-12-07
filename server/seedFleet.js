@@ -1,10 +1,6 @@
 import { Vehicle } from './models/Vehicle.js';
 
-// Seed initial fleet if DB is empty
-export async function seedInitialData() {
-  const count = await Vehicle.countDocuments();
-  if (count === 0) {
-    await Vehicle.insertMany([
+export const fleetTemplates = [
       {
         id: 'force-cruiser',
         name: 'Force Cruiser',
@@ -27,8 +23,8 @@ export async function seedInitialData() {
         driverAllowancePerDay: 700,
         status: 'coming_soon',
       },
-    ]);
-    console.log('Seeded default fleet vehicles.');
-  }
-}
+    ];
 
+export async function seedInitialData() {
+  if (await Vehicle.countDocuments() === 0) await Vehicle.insertMany(fleetTemplates);
+}

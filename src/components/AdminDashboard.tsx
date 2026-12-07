@@ -17,7 +17,7 @@ import {
   X,
 } from 'lucide-react';
 import { businessConfig } from '../config/businessConfig';
-import { storageService } from '../services/storageService';
+import { storageService, DEFAULT_VEHICLES } from '../services/storageService';
 import { BlockedDate, Booking, BookingStatus, Vehicle, VehicleStatus } from '../types';
 import {
   buildOwnerReplyMessage,
@@ -726,6 +726,13 @@ export function AdminDashboard({
             {/* TAB 2: FLEET & RATES MANAGER */}
             {activeTab === 'fleet' && (
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+                {DEFAULT_VEHICLES.filter(v => !vehicles.some(live => live.id === v.id)).map(v =>
+                  <div key={v.id} className="rounded-xl border border-border p-5">
+                    <h3 className="font-bold">{v.name}</h3>
+                    <p>{v.maxPassengers} passengers · ₹{v.ratePerKm}/km · {v.minKmPerDay} km minimum/day · ₹{v.driverAllowancePerDay} driver allowance/day · {v.status === 'coming_soon' ? 'Pre-booking' : 'Available'}</p>
+                    <button className="mt-3 rounded bg-primary px-4 py-2 text-primary-foreground" onClick={() =>
+                      storageService.publishVehicle(v.id).then(onResetDemoData).catch(reportError)}>Publish {v.name}</button>
+                  </div>)}
                 {vehicles.map((vehicle) => {
                   const draft = getDraftForVehicle(vehicle);
                   const isSaved = savedVehicleId === vehicle.id;
