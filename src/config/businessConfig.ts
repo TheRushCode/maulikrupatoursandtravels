@@ -13,13 +13,13 @@ export const businessConfig = {
   businessName: 'MauliToursAndTravels',
   shortBrandName: 'MauliToursAndTravels',
   tagline: 'Reliable Force Cruiser & Group Outstation Travel',
-  ownerName: 'Rajesh Deshmukh',
-  whatsappNumber: '919876543210', // Country code + 10-digit number, no '+' or spaces
-  displayPhone: '+91 98765 43210',
+  ownerName: 'Abhijit Bharade',
+  whatsappNumber: '919307302570', // Country code + 10-digit number, no '+' or spaces
+  displayPhone: '+91 93073 02570',
   email: 'bookings@sahyadritravels.in',
-  baseCity: 'Pune, Maharashtra',
+  baseCity: 'Solapur, Maharashtra',
   serviceRegions: 'Maharashtra, Goa, Karnataka & Gujarat Outstation Routes',
-  officeAddress: 'Shop 4, Near Swargate Bus Stand, Pune, Maharashtra 411042',
+  officeAddress: 'Darphal Gawadi, Solapur - 413222',
   operatingHours: 'Open 24/7 for Pickups & Highway Support',
   currencySymbol: '₹',
   fleetExpansionEta: '6 Months',
